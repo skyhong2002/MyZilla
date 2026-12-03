@@ -15,7 +15,7 @@ export async function gatewayAsk(
       "MYZILLA_LLM_API_KEY is required with MYZILLA_LLM_BASE_URL",
     );
   const url = new URL(baseUrl.replace(/\/*$/, "/") + "chat/completions");
-  const post = (body: string) =>
+  const post = (body: string, signal: AbortSignal) =>
     new Promise<{ status: number; text: string }>((resolve, reject) => {
       const req = (url.protocol === "https:" ? httpsRequest : httpRequest)(
         url,
@@ -26,7 +26,7 @@ export async function gatewayAsk(
             "content-type": "application/json",
             "content-length": Buffer.byteLength(body),
           },
-          signal: AbortSignal.timeout(timeout),
+          signal,
         },
         (res) => {
           const chunks: Buffer[] = [];
@@ -45,41 +45,64 @@ export async function gatewayAsk(
     });
   const ask: Ask = async (step, model, effort, prompt, schema) => {
     const started = Date.now();
-    const { status, text } = await post(
-      JSON.stringify({
-        model,
-        reasoning_effort: effort,
-        messages: [{ role: "user", content: prompt }],
-        response_format: {
-          type: "json_schema",
-          json_schema: {
-            name: step.replace(/[^\w-]/g, "_"),
-            strict: true,
-            schema,
-          },
+    const signal = AbortSignal.timeout(timeout);
+    const request = JSON.stringify({
+      model,
+      reasoning_effort: effort,
+      messages: [{ role: "user", content: prompt }],
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: step.replace(/[^\w-]/g, "_"),
+          strict: true,
+          schema,
         },
-      }),
-    ).catch((error) => {
-      throw new Error(`${step} (${model}) failed: ${error.message}`);
+      },
     });
-    if (status < 200 || status >= 300)
+    const attempt = async () => {
+      const { status, text } = await post(request, signal).catch((error) => {
+        throw new Error(`${step} (${model}) failed: ${error.message}`);
+      });
+      if (status < 200 || status >= 300)
+        throw new Error(
+          `${step} (${model}) failed: HTTP ${status} ${text.slice(0, 300)}`,
+        );
+      if (!text.trim()) return;
+
+      const body = JSON.parse(text);
+      const choice = body?.choices?.[0];
+      const content = choice?.message?.content;
+      const finish = choice?.message?.refusal
+        ? "refusal"
+        : choice?.finish_reason;
+      if (finish !== "stop")
+        throw new Error(
+          `${step} (${model}) returned no complete answer: ${finish ?? text.slice(0, 300)}`,
+        );
+      if (content === null || (typeof content === "string" && !content.trim()))
+        return;
+      if (typeof content !== "string")
+        throw new Error(
+          `${step} (${model}) returned no complete answer: missing content`,
+        );
+      return {
+        answer: JSON.parse(content),
+        model: String(body.model || model),
+      };
+    };
+    let reply = await attempt();
+    if (!reply) {
+      log(`${step}: ${model} returned an empty response; retrying once`);
+      reply = await attempt();
+    }
+    if (!reply)
       throw new Error(
-        `${step} (${model}) failed: HTTP ${status} ${text.slice(0, 300)}`,
+        `${step} (${model}) returned an empty response after retry`,
       );
-    const body = JSON.parse(text);
-    const choice = body.choices?.[0];
-    if (
-      choice?.finish_reason !== "stop" ||
-      typeof choice.message?.content !== "string"
-    )
-      throw new Error(
-        `${step} (${model}) returned no complete answer: ${choice?.finish_reason ?? text.slice(0, 300)}`,
-      );
-    const resolved = String(body.model || model);
     log(
-      `${step}: ${model} → ${resolved}, ${prompt.length} chars, ${Math.round((Date.now() - started) / 1000)}s`,
+      `${step}: ${model} → ${reply.model}, ${prompt.length} chars, ${Math.round((Date.now() - started) / 1000)}s`,
     );
-    return { answer: JSON.parse(choice.message.content), model: resolved };
+    return reply;
   };
   return { ask, close: async () => {} };
 }

@@ -273,3 +273,50 @@ test("gatewayAsk sends a strict schema and reasoning effort, and reports the res
     server.close();
   }
 });
+
+test("gatewayAsk retries an empty completion once with the same request", async () => {
+  const emptyCompletion = JSON.stringify({
+    choices: [{ finish_reason: "stop", message: { content: " " } }],
+  });
+  const replies = [
+    emptyCompletion,
+    JSON.stringify({
+      model: "upstream-model",
+      choices: [{ finish_reason: "stop", message: { content: '{"ok":true}' } }],
+    }),
+  ];
+  const requests: string[] = [];
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (chunk) => (body += chunk));
+    req.on("end", () => {
+      requests.push(body);
+      res.end(replies.shift() ?? "");
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const { port } = server.address() as AddressInfo;
+    const logs: string[] = [];
+    const { ask } = await gatewayAsk(
+      `http://127.0.0.1:${port}/v1/`,
+      "k",
+      (line) => logs.push(line),
+    );
+    const request = () => ask("digest", "sky-quality", "high", "hi", {});
+
+    assert.deepEqual(await request(), {
+      answer: { ok: true },
+      model: "upstream-model",
+    });
+    assert.equal(requests.length, 2);
+    assert.equal(requests[0], requests[1]);
+    assert.equal(logs.filter((line) => line.includes("→")).length, 1);
+
+    await assert.rejects(request(), /digest \(sky-quality\).*empty response/);
+    assert.equal(requests.length, 4);
+    assert.equal(logs.filter((line) => line.includes("→")).length, 1);
+  } finally {
+    server.close();
+  }
+});
