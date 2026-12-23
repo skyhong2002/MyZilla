@@ -46,7 +46,7 @@ const labels: Record<string, string> = {
   search: "搜尋記錄",
   links: "短網址管理",
   online: "線上使用者",
-  tools: "匯入與工具",
+  tools: "備份與還原",
 };
 const moods = {
   happy: "開心",
@@ -143,6 +143,8 @@ function header() {
     page: "portal",
     active: kind as Section,
     signedOut: !signedIn,
+    // The entry already holds the sign-in form.
+    login: false,
     account: signedIn
       ? `${me ? `<span class="account-name">${esc(me.account.name)}</span>` : ""}<button data-action="logout">登出</button>`
       : "",
@@ -156,7 +158,7 @@ function welcome(legacyOpen: boolean) {
     ["金澤三日散步路線", "example.net", "昨天 20:12", "旅行"],
     ["手沖咖啡的水溫與時間", "example.com", "11月9日", "咖啡"],
   ];
-  return `<section class="public-welcome"><div class="welcome-copy"><h1>瀏覽過的、收藏的，都在自己手上。</h1><p class="lead">MyZilla 是自架的個人入口：收藏網址與網摘、整理主題選集，並搜尋自己在各瀏覽器留下的瀏覽紀錄。</p><p class="note">${icon("lock")}私人內容只在登入後顯示，存在自己的伺服器。</p>
+  return `<section class="public-welcome"><div class="welcome-copy"><h1><span>瀏覽過的、</span><span>收藏的，</span><span>都在自己手上。</span></h1><p class="lead">MyZilla 是自架的個人入口：收藏網址與網摘、整理主題選集，並搜尋自己在各瀏覽器留下的瀏覽紀錄。</p><p class="note">${icon("lock")}私人內容只在登入後顯示，存在自己的伺服器。</p>
 <figure class="welcome-sample"><div aria-hidden="true"><div class="sample-search">${icon("search")}<span>找一篇看過的文章</span></div>${sample.map(([title, host, when, tag]) => `<div class="sample-row"><span class="link-favicon">${title[0]}</span><span><strong>${title}</strong><small>${host}</small></span><span class="tag">${tag}</span><small>${when}</small></div>`).join("")}</div><figcaption>示意畫面，內容為虛構。</figcaption></figure></div>
 <div class="welcome-card"><h2>登入我的入口</h2><form data-form="login"><label>帳號<input name="handle" required autocomplete="username" autocapitalize="none" spellcheck="false"></label><label>密碼<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="current-password"></label><button class="primary">登入</button></form><a class="button google-login" data-google-login href="/auth/google/start" ${googleEnabled ? "" : "hidden"}>使用 Google 帳號登入</a><p class="welcome-invite">收到邀請碼？<a href="/community.html?view=register">建立帳號</a></p><details class="legacy-access" ${legacyOpen ? "open" : ""}><summary>使用既有存取金鑰</summary><form data-form="unlock"><label>存取金鑰<input name="token" type="password" minlength="32" required autocomplete="off"></label><button>開啟我的入口</button><p class="note"><a href="/help.html#login">金鑰是什麼？第一次登入說明</a></p></form></details></div></section>${productIntro}`;
 }
@@ -227,13 +229,15 @@ function collection() {
     ? `<div class="empty"><h2>找不到符合「${esc(query)}」的項目</h2><p>換個關鍵字，或清除搜尋看全部${esc(labels[kind].replace("我的", ""))}。</p></div>`
     : filtered
       ? '<div class="empty"><p>目前沒有項目。新增收藏，或調整搜尋與分類。</p></div>'
-      : `<div class="empty"><h2>還沒有${esc(labels[kind].replace("我的", ""))}</h2><p>${blank[kind]}</p><button data-action="new">${newLabel()}</button></div>`;
+      : `<div class="empty"><h2>還沒有${esc(labels[kind].replace("我的", ""))}</h2><p>${blank[kind]}</p><button data-action="new">新增第一筆</button></div>`;
   return `${pageHead(labels[kind], `${audience === "friends" ? "朋友分享" : "自己的收藏"}，共 ${(listing.total ?? 0).toLocaleString()} 筆`, `<button class="primary" data-action="new">${newLabel()}</button>`)}<div class="list-toolbar"><form data-form="find"><label><span class="sr-only">搜尋${labels[kind]}</span><input id="find-query" name="query" type="search" value="${esc(query)}" placeholder="${kind === "movie" ? "片名、筆記或標籤" : kind === "mood" ? "標題、筆記或標籤" : "標題、網址或標籤"}"></label><button>搜尋</button></form><div class="filters"><label><span class="sr-only">生活分類</span><select id="scope">${options({ all: "全部分類", ...scopes }, scope)}</select></label><label><span class="sr-only">排序</span><select id="sort">${options({ recent: "最近使用", clicks: "最常開啟", created: "最新加入" }, sort)}</select></label><label><span class="sr-only">內容來源</span><select id="audience">${options({ mine: "自己的", friends: "朋友分享" }, audience)}</select></label></div></div>${filtered ? `<div class="filter-summary"><span>${filters.join(" · ")}</span><button data-action="clear-filters">清除篩選</button></div>` : ""}${listing.items.length ? `<div class="list item-list">${listing.items.map(itemMarkup).join("")}</div>` : empty}${pagination()}`;
 }
 // What leads a row: the site for links, the score for movies, the mood for moods.
 function lead(item: any) {
   if (item.kind === "movie")
-    return `<span class="item-lead score" aria-hidden="true">${item.rating || "–"}</span>`;
+    return item.rating
+      ? `<span class="item-lead score"><span class="sr-only">評分 </span>${item.rating}<small>/10</small></span>`
+      : `<span class="item-lead score">${icon(item.wishlist ? "star" : "movie")}</span>`;
   if (item.kind === "mood")
     return `<span class="item-lead mood mood-${esc(item.mood)}" aria-hidden="true">${icon("heart")}</span>`;
   return `<span class="item-lead">${favicon(item.url, true)}</span>`;
@@ -242,7 +246,7 @@ function itemMarkup(item: any) {
   const shared = item.owner || item.visibility === "friends";
   const facts =
     item.kind === "movie"
-      ? `<p class="item-facts">評分 ${item.rating || "尚未評分"}${item.rating ? "/10" : ""} · 看過 ${item.watched} 次${item.wishlist ? " · 願望清單" : ""}${item.collection ? ` · 收藏：${esc(item.collection)}` : ""}</p>`
+      ? `<p class="item-facts">${[item.wishlist ? "願望清單" : "", item.watched ? `看過 ${item.watched} 次` : "還沒看", item.rating ? "" : "未評分", item.collection ? `收藏：${esc(item.collection)}` : ""].filter(Boolean).join(" · ")}</p>`
       : item.kind === "mood"
         ? `<p class="item-facts">${esc(moods[item.mood as keyof typeof moods])} · ${esc(recentTime(item.created))}</p>`
         : "";
@@ -250,7 +254,7 @@ function itemMarkup(item: any) {
   const title = item.url
     ? `<a href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" ${item.owner ? "" : `data-open-id="${item.id}"`} data-favicon-checked="true">${esc(item.title)}</a>`
     : esc(item.title);
-  return `<article class="item">${lead(item)}<div class="item-body"><h2>${title}</h2>${facts}${item.url ? `<p class="item-url" title="${esc(displayUrl(item.url))}">${esc(shortUrl(item.url))}</p>` : ""}${item.notes ? `<p class="notes">${esc(item.notes)}</p>` : ""}</div><p class="item-meta"><span class="visibility ${shared ? "shared" : "private"}">${icon(shared ? "users" : "lock")}${item.owner ? esc(item.owner.name) + " 分享" : item.visibility === "friends" ? "朋友可見" : "私人"}</span><span>${esc(scopes[item.scope as keyof typeof scopes])}</span>${item.tags.map((t: string) => `<span class="tag">${esc(t)}</span>`).join("")}${item.url ? `<small>${item.clicks} 次開啟${item.lastUsed ? ` · ${esc(dayLabel(item.lastUsed))}` : ""}</small>` : ""}</p>${
+  return `<article class="item">${lead(item)}<div class="item-body"><h2>${title}</h2>${facts}${item.url ? `<p class="item-url" title="${esc(displayUrl(item.url))}">${esc(shortUrl(item.url))}</p>` : ""}${item.notes ? `<p class="notes">${esc(item.notes)}</p>` : ""}</div><p class="item-meta"><span class="visibility ${shared ? "shared" : "private"}">${icon(shared ? "users" : "lock")}${item.owner ? esc(item.owner.name) + " 分享" : item.visibility === "friends" ? "朋友可見" : "私人"}</span><span>${esc(scopes[item.scope as keyof typeof scopes])}</span>${item.tags.map((t: string) => `<span class="tag">${esc(t)}</span>`).join("")}${item.url && item.clicks ? `<small>${item.clicks} 次開啟${item.lastUsed ? `<span class="when"> · ${esc(dayLabel(item.lastUsed))}</span>` : ""}</small>` : ""}</p>${
     item.url || !item.owner
       ? `<div class="actions">${!item.owner ? `<button data-action="edit" data-id="${item.id}">編輯</button>` : ""}<details class="more-menu"><summary aria-label="更多動作：${esc(item.title)}" title="更多動作">${icon("more")}</summary><div class="menu">${item.url ? captureButton({ url: item.url, title: item.title }, "放進主題選集") : ""}${!item.owner ? `${item.kind === "movie" ? `<button data-action="movie-summary" data-id="${item.id}">朋友觀影概況</button>` : ""}${item.url ? `<button data-action="link" data-id="${item.id}">建立分享連結</button>` : ""}<button data-action="delete" data-id="${item.id}">刪除</button>` : ""}</div></details></div>`
       : ""
@@ -262,7 +266,7 @@ function pagination() {
   return `<div class="pagination"><button data-action="previous" ${offset === 0 ? "disabled" : ""}>上一頁</button><span>${total ? offset + 1 : 0}–${Math.min(offset + 20, total)} / ${total}</span><button data-action="next" ${offset + 20 >= total ? "disabled" : ""}>下一頁</button></div>`;
 }
 function tools() {
-  return `${pageHead("匯入與工具", "備份或還原收藏、復原剛刪除的項目。")}<div class="tool-grid"><section class="panel"><h2>下載備份</h2><p>JSON 包含全部收藏、筆記與標籤，不含帳號密碼或分享連結；RSS 供自己的閱讀器使用。</p><div class="actions"><button data-action="export">下載 JSON 備份</button><button data-action="rss">下載私人書籤 RSS</button></div></section><section class="panel"><h2>從備份還原</h2><p>開始前會先列出更新筆數與朋友可見的項目，不會刪除其他收藏。<a href="/help.html#collections">還原說明</a></p><form data-form="import"><label class="file-pick"><span class="sr-only">匯入 MyZilla JSON</span><span class="file-row"><span class="button" aria-hidden="true">選擇檔案</span><span data-file-name>尚未選擇檔案</span></span><input class="sr-only" type="file" name="file" accept="application/json,.json" required></label><button>匯入全部項目</button></form></section></div><h2 class="list-title">最近刪除的收藏</h2><p class="note">刪除後 10 分鐘內可復原，原分享連結不會恢復。</p>${listing.trash?.length ? `<div class="list">${listing.trash.map((item: any) => `<div class="record-row"><div><h3>${esc(item.title)}</h3><p>${esc(recentTime(item.expires))} 前可復原</p></div><button data-action="restore" data-id="${esc(item.id)}">復原收藏</button></div>`).join("")}</div>` : '<p class="empty">目前沒有可復原的收藏。</p>'}<p class="tool-note">要匯入瀏覽器歷史？<a href="/dashboard.html#settings">前往匯入與設定</a></p>`;
+  return `${pageHead("備份與還原", "備份或還原收藏、復原剛刪除的項目。")}<div class="tool-grid"><section class="panel"><h2>下載備份</h2><p>JSON 包含全部收藏、筆記與標籤，不含帳號密碼或分享連結；RSS 供自己的閱讀器使用。</p><div class="actions"><button data-action="export">下載 JSON 備份</button><button data-action="rss">下載私人書籤 RSS</button></div></section><section class="panel"><h2>從備份還原</h2><p>開始前會先列出更新筆數與朋友可見的項目，不會刪除其他收藏。<a href="/help.html#collections">還原說明</a></p><form data-form="import"><label class="file-pick"><span class="sr-only">匯入 MyZilla JSON</span><span class="file-row"><span class="button" aria-hidden="true">選擇檔案</span><span data-file-name>尚未選擇檔案</span></span><input class="sr-only" type="file" name="file" accept="application/json,.json" required></label><button>匯入全部項目</button></form></section></div><h2 class="list-title">最近刪除的收藏</h2><p class="note">刪除後 10 分鐘內可復原，原分享連結不會恢復。</p>${listing.trash?.length ? `<div class="list">${listing.trash.map((item: any) => `<div class="record-row"><div><h3>${esc(item.title)}</h3><p>${esc(recentTime(item.expires))} 前可復原</p></div><button data-action="restore" data-id="${esc(item.id)}">復原收藏</button></div>`).join("")}</div>` : '<p class="empty">目前沒有可復原的收藏。</p>'}<p class="tool-note">要匯入瀏覽器歷史？<a href="/dashboard.html#settings">前往匯入與設定</a></p>`;
 }
 function editor(item?: any) {
   editing = item ?? {
@@ -400,9 +404,10 @@ async function run(job: () => Promise<void>, blocking = true) {
       render();
       return;
     }
-    announce(notice, true);
+    const editing = document.querySelector<HTMLDialogElement>("#editor[open]");
+    if (me && !editing) announce(notice, true);
     const el = document.getElementById("notice");
-    if (el) {
+    if (el && !editing) {
       el.className = "error";
       el.textContent = notice;
     }
@@ -616,10 +621,6 @@ root.addEventListener("submit", (event) => {
 });
 root.addEventListener("click", (event) => {
   const target = event.target as HTMLElement;
-  // Close an item's "更多" menu once one of its actions runs, or on a click elsewhere.
-  for (const menu of root.querySelectorAll<HTMLDetailsElement>(".more-menu[open]"))
-    if (!menu.contains(target) || target.closest(".menu button"))
-      menu.open = false;
   const opened = target.closest<HTMLElement>("[data-open-id]");
   if (opened)
     void api(`/api/portal/items/${opened.dataset.openId}/open`, "POST")
@@ -853,25 +854,6 @@ const restore = async () => {
 };
 addEventListener("popstate", restore);
 addEventListener("hashchange", restore);
-// Open a row menu upwards when it would end behind the tab bar.
-root.addEventListener(
-  "toggle",
-  (event) => {
-    const menu = event.target as HTMLDetailsElement;
-    if (!menu.matches?.(".more-menu") || !menu.open) return;
-    const box = menu.querySelector(".menu")!.getBoundingClientRect();
-    menu.classList.toggle("opens-up", box.bottom > innerHeight - 72);
-  },
-  true,
-);
-root.addEventListener("keydown", (event) => {
-  const menu = (event.target as HTMLElement).closest<HTMLDetailsElement>(
-    ".more-menu[open]",
-  );
-  if (event.key !== "Escape" || !menu) return;
-  menu.open = false;
-  menu.querySelector("summary")!.focus();
-});
 if (!token())
   void fetch("/auth/google/config")
     .then((r) => r.json())

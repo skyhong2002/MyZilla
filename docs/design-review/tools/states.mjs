@@ -58,7 +58,7 @@ export const STATES = [
   { id: "inbox-empty", path: "/#inbox", account: "empty" },
   { id: "inbox-add", path: "/#inbox", steps: [{ click: [button("加入連結")] }], view: true },
   { id: "topic-pages", path: "/#home", steps: [{ click: ["a:has-text('挑選相關頁面')"] }, { wait: 900 }] },
-  { id: "capture-dialog", path: "/dashboard.html#history", steps: [{ click: ["#history-list .curate-button"] }, { wait: 500 }], view: true },
+  { id: "capture-dialog", path: "/dashboard.html#history", steps: [{ click: ["#history-list .row-menu summary"], optional: true }, { click: ["#history-list .curate-button"] }, { wait: 500 }], view: true },
   { id: "collections", path: "/#collections" },
   { id: "collections-dark", path: "/#collections", theme: "dark" },
   { id: "collections-empty", path: "/#collections", account: "empty" },

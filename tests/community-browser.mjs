@@ -58,6 +58,7 @@ try {
   for (const page of [owner, guest])
     page.on("pageerror", (e) => errors.push(e.message));
   await owner.goto(base + "/community.html");
+  await owner.getByText("使用既有存取金鑰", { exact: true }).click();
   await submit(owner, "legacy", { token }, "使用金鑰開啟");
   await owner.locator('[data-form="claim"]').waitFor();
   await submit(

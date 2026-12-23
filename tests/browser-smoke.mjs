@@ -93,7 +93,7 @@ try {
   await page.locator("#insights-metric").selectOption("milliseconds");
   assert.match(
     await page.locator("#distribution").innerText(),
-    /時間正在慢慢累積/,
+    /尚無前景時間/,
   );
   await page.locator("#insights-metric").selectOption("visits");
   await page.locator('.app-nav [data-view="recap"]').click();

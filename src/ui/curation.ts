@@ -20,6 +20,13 @@ export const captureButton = (
   text = label,
 ) =>
   `<button type="button" class="curate-button" ${text === label ? "" : `aria-label="${esc(label)}" title="${esc(label)}"`} data-curate-url="${esc(p.url)}" data-curate-title="${esc(p.title.slice(0, 500))}" data-curate-note="${esc(p.note ?? "")}">${icon("layers")}${text ? `<span>${text}</span>` : ""}</button>`;
+// The two things to do with any visited page. Wide rows show them in words;
+// phones fold them into one menu so a row stays short.
+export function rowActions(p: Pick) {
+  const title = esc(p.title);
+  const save = `href="/?captureUrl=${encodeURIComponent(p.url)}&amp;captureTitle=${encodeURIComponent(p.title.slice(0, 500))}#bookmark"`;
+  return `<div class="row-actions">${captureButton(p, "整理這個連結", "整理")}<a class="button save-shortcut" title="加入我的網址" aria-label="加入我的網址" ${save}>${icon("bookmark")}<span>收藏</span></a></div><details class="more-menu row-menu"><summary aria-label="更多動作：${title}" title="更多動作">${icon("more")}</summary><div class="menu">${captureButton(p)}<a class="button" ${save}>${icon("bookmark")}<span>加入我的網址</span></a></div></details>`;
+}
 export function topicLink(id: string, label: string, range = "") {
   return `<a class="button" href="/?topic=${encodeURIComponent(id)}&topicName=${encodeURIComponent(label)}${range ? "&" + range : ""}#inbox">挑選相關頁面 →</a>`;
 }
@@ -30,7 +37,7 @@ export function modal(title: string, body: string) {
   dialog.id = "curation-dialog";
   dialog.className = "curation-dialog";
   dialog.setAttribute("aria-labelledby", "curation-dialog-title");
-  dialog.innerHTML = `<div class="heading"><h2 id="curation-dialog-title">${esc(title)}</h2><button type="button" data-dismiss aria-label="關閉對話框">關閉</button></div><p role="alert" class="curation-error"></p>${body}`;
+  dialog.innerHTML = `<div class="heading"><h2 id="curation-dialog-title">${esc(title)}</h2><button type="button" class="dialog-close" data-dismiss aria-label="關閉對話框" title="關閉">${icon("close")}</button></div><p role="alert" class="curation-error"></p>${body}`;
   const opener = document.activeElement as HTMLElement;
   const close = async () => {
     if (dialog.dataset.busy) return;
@@ -74,6 +81,7 @@ export function modal(title: string, body: string) {
   dialog.addEventListener("close", stopIcons, { once: true });
   document.body.append(dialog);
   dialog.showModal();
+  dialog.querySelector<HTMLElement>("[autofocus]")?.focus();
   return dialog;
 }
 export async function dialogJob(
@@ -150,10 +158,10 @@ export async function chooseDestination(
       data.items
         .map(
           (v: any) =>
-            `<button type="button" data-destination="${v.id}">${esc(v.title)} <small>· ${v.role === "editor" ? "共同編輯" : v.visibility === "friends" ? "朋友可見" : "私人"}</small></button>`,
+            `<button type="button" data-destination="${v.id}">${esc(v.title)} <small>${v.role === "editor" ? "共同編輯" : v.visibility === "friends" ? "朋友可見" : "私人"}</small></button>`,
         )
         .join("") || "<p>沒有符合的選集，可在下方建立。</p>";
-    target.innerHTML += `<div class="actions"><button type="button" data-dest-prev ${!offset ? "disabled" : ""}>上一頁</button><span>${data.total} 份選集</span><button type="button" data-dest-next ${offset + 20 >= data.total ? "disabled" : ""}>下一頁</button></div>`;
+    target.innerHTML += `<div class="actions" ${data.total > 20 ? "" : "hidden"}><button type="button" data-dest-prev ${!offset ? "disabled" : ""}>上一頁</button><span>${data.total} 份選集</span><button type="button" data-dest-next ${offset + 20 >= data.total ? "disabled" : ""}>下一頁</button></div>`;
     target.querySelectorAll<HTMLButtonElement>("[data-destination]").forEach(
       (b) =>
         (b.onclick = () =>

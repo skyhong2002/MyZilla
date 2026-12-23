@@ -70,14 +70,21 @@ export function aiDigest(api: Api) {
     const observation = (title: string, text: string, ids: string[]) =>
       `<section><h3>${esc(title)}</h3><p>${esc(text)}</p>${evidence(ids, d.refs)}</section>`;
     root.innerHTML = `<article>
-      <header><h2>本週回顧</h2><small>${day(d.from)} 至 ${day(d.to - 1)} · ${d.stats.visits.toLocaleString()} 次造訪</small></header>
-      <p class="digest-headline">${esc(d.headline)}</p>
-      ${d.observations.map((o: any) => observation(o.title, o.text, o.evidence)).join("")}
-      ${d.threads.length ? `<section class="digest-threads"><h3>值得繼續的線索</h3><ul>${d.threads.map((t: any) =>
-        `<li><strong>${esc(t.title)}</strong>　${esc(t.why)}${evidence(t.evidence, d.refs)}</li>`,
-      ).join("")}</ul></section>` : ""}
-      <p class="digest-question">${esc(d.question)}</p>
-      <footer class="method-note">每天 08:00 有新紀錄時，會將擁有者近 7 天的標題和網址交給外部 AI 推測整理，不讀取頁面內文。<a href="/help.html#insights">如何產生？</a></footer>
+      <header><h2>本週回顧</h2><small>${day(d.from)} 至 ${day(d.to - 1)} · ${d.stats.visits.toLocaleString()} 次造訪</small>
+        <p class="digest-headline">${esc(d.headline)}</p>
+        ${d.question ? `<p class="digest-question"><small>想問你</small>${esc(d.question)}</p>` : ""}
+        <p class="method-note">每天 08:00 有新紀錄時，把你近 7 天的頁面標題和網址交給外部 AI 整理，不讀取頁面內文。<a href="/help.html#insights">如何產生？</a></p></header>
+      <div class="digest-body">${d.observations.map((o: any) => observation(o.title, o.text, o.evidence)).join("")}
+      ${
+        d.threads.length
+          ? `<section class="digest-threads"><h3>值得繼續的線索</h3><ul>${d.threads
+              .map(
+                (t: any) =>
+                  `<li><strong>${esc(t.title)}</strong><p>${esc(t.why)}</p>${evidence(t.evidence, d.refs)}</li>`,
+              )
+              .join("")}</ul></section>`
+          : ""
+      }</div>
     </article>`;
     for (const section of root.querySelectorAll("section > details, li > details.insight-evidence")) {
       const title = section.parentElement?.querySelector("h3,strong")?.textContent;

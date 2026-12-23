@@ -195,6 +195,7 @@ export async function discardChanges(root: ParentNode) {
 export function installUX(root: HTMLElement) {
   installIcons(root);
   installNavToggle();
+  installRowMenus(root);
   installFavicons(root);
   root.addEventListener("input", (e) => {
     const input = e.target as HTMLInputElement;
@@ -318,7 +319,7 @@ export function reauthenticate(account: string): Promise<boolean> {
     const dialog = document.createElement("dialog");
     dialog.className = "ux-confirm";
     dialog.setAttribute("aria-labelledby", "reauth-title");
-    dialog.innerHTML = `<h2 id="reauth-title">登入已過期</h2><p>輸入仍保留。請登入原帳號，再重新送出剛才的操作。</p><form data-reauth="password"><label>帳號<input name="handle" required autocomplete="username"></label><label>密碼<input name="password" type="password" required autocomplete="current-password"></label><button>重新登入</button></form><details><summary>使用原始存取金鑰</summary><form data-reauth="key"><label>存取金鑰<input name="token" type="password" required minlength="32" autocomplete="off"></label><button>驗證金鑰</button></form></details><p role="alert"></p><button data-cancel>取消，保留輸入</button>`;
+    dialog.innerHTML = `<h2 id="reauth-title">登入已過期</h2><p>輸入仍保留。請登入原帳號，再重新送出剛才的操作。</p><form data-reauth="password"><label>帳號<input name="handle" required autocomplete="username"></label><label>密碼<input name="password" type="password" required autocomplete="current-password"></label><button class="primary">重新登入</button></form><details><summary>使用原始存取金鑰</summary><form data-reauth="key"><label>存取金鑰<input name="token" type="password" required minlength="32" autocomplete="off"></label><button>驗證金鑰</button></form></details><p role="alert"></p><button data-cancel>取消，保留輸入</button>`;
     const finish = (ok: boolean) => {
       dialog.close();
       dialog.remove();
@@ -378,6 +379,38 @@ export function reauthenticate(account: string): Promise<boolean> {
     authentication = undefined;
   });
   return authentication;
+}
+
+// "⋯" menus: close after an action, on a click elsewhere or on Escape, and open
+// upwards when they would end behind the tab bar.
+function installRowMenus(root: HTMLElement) {
+  root.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement;
+    for (const menu of root.querySelectorAll<HTMLDetailsElement>(
+      ".more-menu[open]",
+    ))
+      if (!menu.contains(target) || target.closest(".menu :is(a, button)"))
+        menu.open = false;
+  });
+  root.addEventListener(
+    "toggle",
+    (event) => {
+      const menu = event.target as HTMLDetailsElement;
+      if (!menu.matches(".more-menu") || !menu.open) return;
+      menu.classList.remove("opens-up");
+      const box = menu.querySelector(".menu")!.getBoundingClientRect();
+      menu.classList.toggle("opens-up", box.bottom > innerHeight - 72);
+    },
+    true,
+  );
+  root.addEventListener("keydown", (event) => {
+    const menu = (event.target as HTMLElement).closest<HTMLDetailsElement>(
+      ".more-menu[open]",
+    );
+    if (event.key !== "Escape" || !menu) return;
+    menu.open = false;
+    menu.querySelector("summary")!.focus();
+  });
 }
 
 // Phones open the sidebar as a sheet from the "選單" tab. While it is open the

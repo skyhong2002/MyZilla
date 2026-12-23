@@ -1,6 +1,6 @@
-import { pageLabel } from "../shared/page-label";
-import { minuteFormat } from "./format";
-import { captureButton, topicLink } from "./curation";
+import { topicLink } from "./curation";
+import { clockTime, dayLabel } from "./format";
+import { pageRow } from "./rows";
 import {
   errorMessage,
   announce,
@@ -19,12 +19,9 @@ const esc = (s: unknown) =>
       ]!,
   );
 const date = (n: number) => new Date(n).toLocaleDateString("zh-TW");
-const time = (n: number) => new Date(n).toLocaleString("zh-TW", minuteFormat);
 const empty = (s: string) => `<p class="insight-empty">${s}</p>`;
 const evidence = (id: string) =>
   `<details class="insight-evidence" data-evidence="${esc(id)}"><summary>查看依據</summary><div></div></details>`;
-const link = (p: any) =>
-  `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(pageLabel(p).title)}</a>${pageLabel(p).detail ? `<small class="page-clue">${esc(pageLabel(p).detail)}</small>` : ""}${location.protocol.startsWith("http") ? captureButton({ url: p.url, title: p.title || p.url }) : ""}`;
 export function personalInsights(api: Api) {
   let query = "",
     current: any,
@@ -55,7 +52,7 @@ export function personalInsights(api: Api) {
     overview.innerHTML = `<div class="section-heading"><div><h2>你的瀏覽線索</h2><p>從具體內容，找出持續關注、變化與值得找回的頁面。</p></div><a href="#insights" data-view="insights">展開五個面向 →</a></div><div class="personal-cards list">
   <article><small>持續關注</small><h3>${topic ? esc(topic.label) : "還需要更多線索"}</h3><p>${topic ? `${topic.days} 個活躍日 · ${topic.pages} 個不同頁面 · ${topic.months} 個月` : "不同日期的相關頁面累積後，會在這裡出現。"}</p>${topic ? evidence(topic.id) : ""}</article>
   <article><small>相較前一期</small><h3>${change ? `${esc(change.label)} · ${change.type}` : "尚無足夠比較資料"}</h3><p>${change ? `頁面 × 天數 ${change.previous} → ${change.current}，占比變化 ${change.delta > 0 ? "+" : ""}${change.delta} 個百分點。` : "需要兩個期間都有可分析內容，才會描述變化。"}</p>${change ? evidence(change.id) : ""}</article>
-  <article><small>${long?.dormant ? "值得找回" : "長期回訪"}</small><h3>${long ? link(long) : "跨月線索還在累積"}</h3><p>${long ? `${long.months} 個月、${long.days} 天曾回來；最後一次 ${date(long.last)}。` : "在不同月份反覆查閱的內容會出現在這裡。"}</p></article></div>`;
+  <article><small>${long?.dormant ? "值得找回" : "長期回訪"}</small>${long ? pageRow(long) : "<h3>跨月線索還在累積</h3>"}<p>${long ? `${long.months} 個月、${long.days} 天曾回來，最後一次${dayLabel(long.last)}。` : "在不同月份反覆查閱的內容會出現在這裡。"}</p></article></div>`;
     const tiles = d.topics
       .map(
         (t: any) =>
@@ -63,8 +60,8 @@ export function personalInsights(api: Api) {
           <div class="topic-actions">${evidence(t.id)}<details><summary aria-label="調整「${esc(t.label)}」這個主題">調整這個主題</summary><form data-topic="${esc(t.id)}"><label>主題名稱<input name="label" maxlength="80" value="${esc(t.label)}"></label><label>這對我的意義<select name="mode"><option value="interest" ${t.mode === "interest" ? "selected" : ""}>關注的內容</option><option value="work" ${t.mode === "work" ? "selected" : ""}>只是工作需要</option><option value="exclude">分類不準／不重要，排除</option></select></label><button>儲存調整</button></form></details>${location.protocol.startsWith("http") ? topicLink(t.id, t.label, query) : ""}</div></article>`,
       )
       .join("");
-    root.innerHTML = `<div class="section-heading"><div><p>從 ${d.pages.toLocaleString()} 個頁面，整理持續關注與探索中的變化。<a href="/help.html#insights">如何解讀？</a></p></div></div><details class="insight-method"><summary>分析依據與範圍</summary><p>${d.selected.toLocaleString()} 筆造訪，${d.eligible.toLocaleString()} 筆參與分析；主題涵蓋 ${d.matchedPages.toLocaleString()} 個頁面。${d.utility.toLocaleString()} 筆工具／空白頁與 ${d.nonWeb.toLocaleString()} 筆非網頁紀錄未參與分析，歷史完整保留。依標題與網址判斷，可能分類不準，可逐項修正；同一頁每天只計一次，月份依 ${esc(d.zone)}。主題可重疊，統計不代表實際閱讀時間或人格。</p></details>
-  <form data-insight-search><label>搜尋主題或頁面<input name="search" type="search" maxlength="200" value="${esc(search)}" placeholder="例如口琴、部署、電影"></label><button>搜尋洞察</button>${search ? '<button type="button" data-insight-clear>清除搜尋</button>' : ""}</form><nav class="insight-jumps" aria-label="五個洞察面向">${[
+    const pages = d.counts[sections[section]];
+    root.innerHTML = `<div class="insight-tools"><nav class="insight-jumps" aria-label="五個洞察面向">${[
     ["map", "興趣地圖"],
     ["paths", "探索路徑"],
     ["changes", "近期變化"],
@@ -75,13 +72,13 @@ export function personalInsights(api: Api) {
       ([id, label]) =>
         `<button type="button" data-jump="${id}" aria-pressed="${id === section}" aria-controls="insight-${id}" aria-label="${label}"><span>${label.slice(0, 2)}</span>${label.slice(2)}</button>`,
     )
-    .join("")}</nav><p id="insight-message" role="status"></p>
-  <section id="insight-map"><h2>我的興趣地圖</h2><p>跨不同日期持續出現的內容。${d.counts.topics} 個主題，顯示 ${d.topics.length} 個。</p><div class="topic-grid list">${tiles || empty("此期間尚無跨兩天、至少兩個頁面的主題線索。")}</div></section>
-  <section id="insight-paths"><h2>我的探索路徑</h2><p>同一裝置、瀏覽器與設定檔內，間隔不超過 30 分鐘的相關活動。依造訪時間排列，可能包含多分頁活動。共 ${d.counts.paths} 段，顯示 ${d.paths.length} 段。</p><div class="list">${d.paths.map((p: any) => `<article class="insight-block"><h3>${esc(p.topic)}</h3><p>${time(p.start)} — ${time(p.end)} · ${esc(p.source.device)} · ${esc(p.source.browser)} / ${esc(p.source.profile)} · ${p.total} 個不同頁面</p><ol>${p.steps.map((s: any) => `<li><small>${time(s.at)}</small> ${link(s)}</li>`).join("")}</ol>${evidence(p.id)}</article>`).join("") || empty("目前沒有符合條件的探索片段，可切換期間再試。")}</div></section>
-  <section id="insight-changes"><h2>最近的我有什麼不同</h2><p>${d.comparison.anchoredToLatest ? "以資料最後一筆為基準的 30 天，並非此刻的最近 30 天。" : ""}本期 ${date(d.comparison.from)}—${date(d.comparison.to - 1)}，對照 ${date(d.comparison.previousFrom)}—${date(d.comparison.previousTo - 1)}。以不同頁面 × 日期的占比比較。${d.counts.changes} 項，顯示 ${d.changes.length} 項。</p>${d.comparison.comparable ? `<div class="personal-cards list">${d.changes.map((t: any) => `<article><small>${t.type}</small><h3>${esc(t.label)}</h3><p>${t.previous} → ${t.current} 頁面 × 天數</p><strong>${t.delta > 0 ? "+" : ""}${t.delta} 個百分點</strong>${evidence(t.id)}</article>`).join("") || empty("兩期的內容分布沒有達到顯示門檻的變化。")}</div>` : empty("其中一期沒有內容紀錄，暫不判定升溫或淡出。")}</section>
-  <section id="insight-pairs"><h2>我的興趣交集</h2><p>在同一頁面相遇、跨不同日期出現的主題。${d.counts.intersections} 組，顯示 ${d.intersections.length} 組。</p><div class="personal-cards list">${d.intersections.map((p: any) => `<article><h3>${esc(p.a)} × ${esc(p.b)}</h3><p>${p.pages} 個共同頁面 · ${p.days} 天</p>${evidence(p.id)}</article>`).join("") || empty("目前沒有足夠的跨主題共同頁面。")}</div></section>
-  <section id="insight-long"><h2>我的長期線索</h2><p>至少跨兩個月份、三天回訪的同一內容。超過 30 天未回訪會標為「值得找回」，以資料最後一筆為基準。${d.counts.longterm} 頁，顯示 ${d.longterm.length} 頁。</p><div class="list">${d.longterm.map((p: any) => `<article class="insight-block"><small>${p.dormant ? "值得找回" : "持續回訪"}</small><h3>${link(p)}</h3><p>${p.months} 個月 · ${p.days} 天 · ${date(p.first)}—${date(p.last)}</p></article>`).join("") || empty("此期間尚無跨月反覆回訪的頁面，可切換「全部」查看長期紀錄。")}</div></section>
-  <div class="insight-pages"><p>${d.counts[sections[section]] ? offset + 1 : 0}–${Math.min(offset + limit, d.counts[sections[section]])} / ${d.counts[sections[section]]} 項</p>${offset > 0 ? "<button data-insight-prev>上一頁洞察</button>" : ""}${d.counts[sections[section]] > offset + limit ? "<button data-insight-next>下一頁洞察</button>" : ""}</div><details><summary>我的主題調整（${d.feedback.length}）</summary>${d.feedback.map((f: any) => `<p>${esc(f.label || f.topic)} · ${f.mode === "exclude" ? "已排除" : f.mode === "work" ? "工作需要" : "自訂名稱"} <button data-reset-topic="${esc(f.topic)}">恢復自動判斷</button></p>`).join("") || "<p>尚無調整。</p>"}</details>`;
+    .join("")}</nav><form data-insight-search><label><span class="sr-only">搜尋主題或頁面</span><input name="search" type="search" maxlength="200" value="${esc(search)}" placeholder="搜尋主題或頁面"></label><button>搜尋洞察</button>${search ? '<button type="button" data-insight-clear>清除搜尋</button>' : ""}</form></div><p id="insight-message" role="status"></p>
+  <section id="insight-map"><h2>我的興趣地圖</h2><p>跨不同日期反覆出現的內容，共 ${d.counts.topics} 個主題。</p><div class="topic-grid list">${tiles || empty("此期間尚無跨兩天、至少兩個頁面的主題線索。")}</div></section>
+  <section id="insight-paths"><h2>我的探索路徑</h2><p>同一裝置、瀏覽器與設定檔內，間隔不超過 30 分鐘的相關活動。依造訪時間排列，可能包含多分頁活動。共 ${d.counts.paths} 段。</p><div class="list">${d.paths.map((p: any) => `<article class="insight-block"><h3>${esc(p.topic)}</h3><p>${dayLabel(p.start)} ${clockTime(p.start)}–${dayLabel(p.end) === dayLabel(p.start) ? "" : dayLabel(p.end) + " "}${clockTime(p.end)} · ${p.total} 個不同頁面 · ${esc(p.source.browser)} · ${esc(p.source.profile)} · ${esc(p.source.device)}</p><ol class="page-rows">${p.steps.map((s: any) => `<li>${pageRow(s, "", `<time>${clockTime(s.at)}</time>`)}</li>`).join("")}</ol>${evidence(p.id)}</article>`).join("") || empty("目前沒有符合條件的探索片段，可切換期間再試。")}</div></section>
+  <section id="insight-changes"><h2>最近的我有什麼不同</h2><p>${d.comparison.anchoredToLatest ? "以資料最後一筆為基準的 30 天，並非此刻的最近 30 天。" : ""}本期 ${date(d.comparison.from)}—${date(d.comparison.to - 1)}，對照 ${date(d.comparison.previousFrom)}—${date(d.comparison.previousTo - 1)}。比較「頁面 × 天數」的占比。</p>${d.comparison.comparable ? `<div class="personal-cards list">${d.changes.map((t: any) => `<article><small>${t.type}</small><h3>${esc(t.label)}</h3><p>${t.previous} → ${t.current} 頁面 × 天數</p><strong>${t.delta > 0 ? "+" : ""}${t.delta} 個百分點</strong>${evidence(t.id)}</article>`).join("") || empty("兩期的內容分布沒有達到顯示門檻的變化。")}</div>` : empty("其中一期沒有內容紀錄，暫不判定升溫或淡出。")}</section>
+  <section id="insight-pairs"><h2>我的興趣交集</h2><p>在同一頁面相遇、跨不同日期出現的主題，共 ${d.counts.intersections} 組。</p><div class="personal-cards list">${d.intersections.map((p: any) => `<article><h3>${esc(p.a)} × ${esc(p.b)}</h3><p>${p.pages} 個共同頁面 · ${p.days} 天</p>${evidence(p.id)}</article>`).join("") || empty("目前沒有足夠的跨主題共同頁面。")}</div></section>
+  <section id="insight-long"><h2>我的長期線索</h2><p>至少跨兩個月份、三天回訪的同一內容。超過 30 天未回訪會標為「值得找回」，以資料最後一筆為基準。共 ${d.counts.longterm} 頁。</p><div class="list">${d.longterm.map((p: any) => `<article class="insight-long">${pageRow(p, `${p.dormant ? '<b class="dormant">值得找回</b> · ' : ""}${p.months} 個月、${p.days} 天，最後一次${dayLabel(p.last)}`)}</article>`).join("") || empty("此期間尚無跨月反覆回訪的頁面，可切換「全部」查看長期紀錄。")}</div></section>
+  ${pages > limit ? `<div class="insight-pages">${offset > 0 ? "<button data-insight-prev>上一頁洞察</button>" : ""}<p>${offset + 1}–${Math.min(offset + limit, pages)} / ${pages} 項</p>${pages > offset + limit ? "<button data-insight-next>下一頁洞察</button>" : ""}</div>` : ""}<div class="insight-notes"><details><summary>我的主題調整（${d.feedback.length}）</summary>${d.feedback.map((f: any) => `<p>${esc(f.label || f.topic)} · ${f.mode === "exclude" ? "已排除" : f.mode === "work" ? "工作需要" : "自訂名稱"} <button data-reset-topic="${esc(f.topic)}">恢復自動判斷</button></p>`).join("") || "<p>尚無調整。</p>"}</details><details class="insight-method"><summary>分析依據與範圍</summary><p>從 ${d.pages.toLocaleString()} 個頁面整理。${d.selected.toLocaleString()} 筆造訪，${d.eligible.toLocaleString()} 筆參與分析；主題涵蓋 ${d.matchedPages.toLocaleString()} 個頁面。${d.utility.toLocaleString()} 筆工具／空白頁與 ${d.nonWeb.toLocaleString()} 筆非網頁紀錄未參與分析，歷史完整保留。依標題與網址判斷，可能分類不準，可逐項修正；同一頁每天只計一次，月份依 ${esc(d.zone)}。主題可重疊，統計不代表實際閱讀時間或人格。<a href="/help.html#insights">如何解讀？</a></p></details></div>`;
     for (const id of Object.keys(sections)) {
       const el = document.getElementById("insight-" + id)!;
       el.hidden = id !== section;
@@ -166,7 +163,7 @@ export function personalInsights(api: Api) {
               `/api/insights/evidence?${query}&topic=${encodeURIComponent(detail.dataset.evidence!)}&offset=${offset}`,
             );
             detail.dataset.loaded = "1";
-            target.innerHTML = `<p>${r.total} 個頁面／步驟 · 第 ${r.total ? offset + 1 : 0}–${Math.min(offset + 20, r.total)} 項</p><ul>${r.items.map((p: any) => `<li>${link(p)}<br><small>${time(p.last)}${p.days ? ` · ${p.days} 個不同日期` : ""}</small></li>`).join("")}</ul>${offset > 0 ? "<button data-prev>上一頁</button>" : ""}${offset + 20 < r.total ? "<button data-next>下一頁</button>" : ""}`;
+            target.innerHTML = `<p>共 ${r.total} 頁${r.total > 20 ? `，第 ${offset + 1}–${Math.min(offset + 20, r.total)} 項` : ""}</p><ul class="page-rows">${r.items.map((p: any) => `<li>${pageRow(p, `最近${dayLabel(p.last)}${p.days ? ` · ${p.days} 個不同日期` : ""}`)}</li>`).join("")}</ul>${offset > 0 ? "<button data-prev>上一頁</button>" : ""}${offset + 20 < r.total ? "<button data-next>下一頁</button>" : ""}`;
             if (focused) {
               target.tabIndex = -1;
               target.focus({ preventScroll: true });

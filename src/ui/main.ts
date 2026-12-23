@@ -1,10 +1,11 @@
 import { icon } from "./icons";
 import { siteHeader, siteFooter } from "./shell";
-import { minuteFormat, displayUrl } from "./format";
+import { minuteFormat, displayUrl, shortUrl } from "./format";
 import { pageLabel } from "../shared/page-label";
 import { favicon, configureFavicons } from "./favicons";
 import { installTabCollector } from "./tab-collector";
-import { captureButton, installCapture } from "./curation";
+import { rowActions, installCapture } from "./curation";
+import { startGuide } from "./rows";
 import "./app.css";
 import "./review.css";
 import { revealCurrent } from "./reveal";
@@ -80,7 +81,7 @@ const otherColor = "var(--chart-other)";
 
 const downloads = (extension ? "https://myzilla.observe.tw" : "") + "/downloads";
 const viewCopy: Record<View, string> = {
-  overview: "看看你最常造訪的網站，接著讀最近開過的頁面。",
+  overview: "常訪網站、最近看過的頁面，以及這週的重點。",
   history: "在所選期間的全部紀錄中搜尋標題或網址。",
   insights: "從頁面標題和網址，找出反覆出現的主題與探索路徑。",
   recap: "回看這段期間的造訪次數，以及各連結的推估停留時間。",
@@ -90,6 +91,7 @@ $("app").innerHTML = `
 <a class="skip-link" href="#page-title">跳到主要內容</a>
 ${siteHeader({ page: "dashboard", active: state.view, extension, signedOut: !extension && !token, account: extension ? "" : '<span id="account-name" class="account-name"></span><button id="logout" type="button" hidden>登出</button>' })}
 <main class="site-main">
+<div class="view-toolbar"><nav class="page-nav" aria-label="瀏覽紀錄導覽">${(["overview", "history", "insights", "recap"] as View[]).map((view) => `<a href="#${view}" data-view="${view}">${view === "history" ? "歷史" : viewLabels[view]}</a>`).join("")}</nav></div>
 <header class="page-head">
   <div><div class="title-row"><h1 id="page-title" tabindex="-1"></h1><span class="private-badge">${icon("lock")}私人</span></div><p id="page-scope"></p></div>
   <div id="range-controls" class="range-controls">
@@ -97,8 +99,7 @@ ${siteHeader({ page: "dashboard", active: state.view, extension, signedOut: !ext
     <span id="range-label"></span>
   </div>
 </header>
-<div class="view-toolbar"><nav class="page-nav" aria-label="瀏覽紀錄導覽">${(["overview", "history", "insights", "recap"] as View[]).map((view) => `<a href="#${view}" data-view="${view}">${view === "history" ? "歷史" : viewLabels[view]}</a>`).join("")}</nav></div>
-<div id="message" role="status" aria-live="polite">${token ? "正在讀取你的瀏覽紀錄…" : ""}</div>
+<div id="message" role="status" aria-live="polite"${token ? ' class="sr-only"' : ""}>${token ? "正在讀取你的瀏覽紀錄…" : ""}</div>
 <section id="settings" aria-labelledby="connection-title">
   <div id="capture-controls" class="control-row" ${extension ? "" : "hidden"}>
     <div><h2>紀錄與同步</h2><p id="capture-status" role="status">正在讀取記錄狀態…</p><p id="sync-status" role="status"></p><p class="note">開始後才會記錄新活動。暫停後，已排程的匯入與離線資料仍會同步。</p></div>
@@ -122,14 +123,15 @@ ${siteHeader({ page: "dashboard", active: state.view, extension, signedOut: !ext
   <div class="section-heading"><div><h2>讓瀏覽紀錄持續累積</h2><p>每個瀏覽器設定檔都要分別設定一次。</p></div></div>
   <ol class="setup-steps list">
     <li><h3>安裝擴充功能</h3><p>下載適合瀏覽器的版本。Zen／Firefox 測試版重啟後需重新載入。</p>
-      <a href="${downloads}/myzilla-chromium.zip">Brave / Chrome / Arc / Dia</a> <a href="${downloads}/myzilla-firefox.zip">Zen / Firefox</a></li>
-    <li><h3>連線並開始記錄</h3><p>從工具列開啟 MyZilla，填入伺服器網址、金鑰與來源名稱，按「開始記錄」。</p><a href="${downloads}/install.md">查看安裝步驟</a></li>
-    <li><h3>找回以前看過的內容</h3><p>首次可匯入全部既有歷史，再到總覽與歷史頁探索。</p><a href="${downloads}/import-contract.md">多瀏覽器歷史匯入說明</a></li>
+      <a data-favicon-checked="true" href="${downloads}/myzilla-chromium.zip">Brave / Chrome / Arc / Dia</a> <a data-favicon-checked="true" href="${downloads}/myzilla-firefox.zip">Zen / Firefox</a></li>
+    <li><h3>連線並開始記錄</h3><p>從工具列開啟 MyZilla，填入伺服器網址、金鑰與來源名稱，按「開始記錄」。</p><a data-favicon-checked="true" href="${downloads}/install.md">查看安裝步驟</a></li>
+    <li><h3>找回以前看過的內容</h3><p>首次可匯入全部既有歷史，再到總覽與歷史頁探索。</p><a data-favicon-checked="true" href="${downloads}/import-contract.md">多瀏覽器歷史匯入說明</a></li>
   </ol>
   <div id="sources-section" hidden><h2>已同步的來源</h2><p class="note">依瀏覽器、設定檔與裝置列出所有期間的累計紀錄。</p><div id="sources-list" class="list"></div></div>
 </section>
 <div id="dashboard" class="is-loading" hidden>
 <section id="overview-view" data-panel="overview">
+  <div id="overview-empty" hidden>${startGuide("#settings").replace('href="#settings"', 'href="#settings" data-view="settings"')}</div>
   <div class="stats list">
     <article><strong id="visits-stat">—</strong><span>造訪次數</span></article>
     <article><strong id="sites-stat">—</strong><span>網站與來源</span></article>
@@ -167,7 +169,7 @@ ${siteHeader({ page: "dashboard", active: state.view, extension, signedOut: !ext
 
 function message(text: string, error = false, retry?: () => Promise<void>) {
   $("message").textContent = text;
-  $("message").classList.toggle("sr-only", !error && text.startsWith("已連線"));
+  $("message").classList.toggle("sr-only", !error && /^(已連線|正在讀取)/.test(text));
   $("message").classList.toggle("error", error);
   if (retry) {
     const title = document.createElement("strong");
@@ -276,7 +278,7 @@ function bounds() {
   from.setDate(from.getDate() - state.days + 1);
   if (!state.days) from.setTime(-8_640_000_000_000_000);
   $("range-label").textContent = !state.days
-    ? "全部既有紀錄 · 依本機時區"
+    ? "所有期間，依本機時區"
     : `${from.toLocaleDateString("zh-TW")} — ${now.toLocaleDateString("zh-TW")}`;
   return { from: from.getTime(), to: now.getTime() };
 }
@@ -304,6 +306,8 @@ async function status() {
   ])
     if (!isDirty($("settings"))) $<HTMLInputElement>(id).value = value;
   $("toggle").textContent = config!.enabled ? "暫停記錄" : "開始記錄";
+  $("toggle").classList.toggle("primary", !config!.enabled);
+  $("capture-status").classList.toggle("recording", config!.enabled);
   $("capture-status").textContent =
     `${config!.enabled ? "● 記錄中" : "○ 已暫停"} · 本機 ${data.total.toLocaleString()} 筆 · 待同步 ${data.pending.toLocaleString()} 筆${data.importStatus ? ` · ${data.importStatus}` : ""}`;
   $("sync-status").classList.toggle("error", !!data.syncStatus?.error);
@@ -410,6 +414,10 @@ async function refresh() {
 function render() {
   if (!report) return;
   $("dashboard").classList.remove("is-loading", "load-failed");
+  // A new account gets the first steps instead of a page of zeros.
+  const blank = !report.visitCount && !state.days;
+  $("overview-empty").hidden = !blank;
+  $("overview-view").classList.toggle("no-history", blank);
   const totalTime = report.sites.reduce((sum, s) => sum + s.milliseconds, 0);
   $("visits-stat").textContent = report.visitCount.toLocaleString();
   $("sites-stat").textContent = report.sites.length.toLocaleString();
@@ -490,20 +498,20 @@ function visitMarkup(v: HistoryVisit, className: string, pattern?: RegExp) {
   const safe = webUrl(v.url);
   const date = new Date(v.visitedAt);
   const source = [v.source.browser, v.source.profile, v.source.device].join(" · ");
-  const decoded = displayUrl(v.url);
+  const decoded = shortUrl(v.url);
   const url = pattern && !pattern.test(decoded) && pattern.test(v.url) ? v.url : decoded;
   const tag = safe ? "a" : "div";
-  const action = !extension && safe ? `<div class="visit-actions">
-    ${captureButton({ url: safe, title: (v.title || safe).slice(0, 500) }, "整理這個連結", "")}
-    <a class="save-history-link" title="加入我的網址" aria-label="加入我的網址" href="/?captureUrl=${encodeURIComponent(safe)}&amp;captureTitle=${encodeURIComponent(v.title.slice(0, 500))}#bookmark">${icon("bookmark")}</a>
-  </div>` : "";
+  const action =
+    !extension && safe
+      ? rowActions({ url: safe, title: (v.title || safe).slice(0, 500) })
+      : "";
   return `<div class="visit-row">
     <time datetime="${date.toISOString()}" title="${escape(date.toLocaleString("zh-TW", minuteFormat))}">${className === "recent-visit" ? `${date.getMonth()+1}/${date.getDate()}<br>` : ""}${clock.format(date)}</time>
     <${tag} class="${className}" ${safe ? `href="${escape(safe)}" target="_blank" rel="noopener noreferrer"` : ""}>
       ${(safe && favicon(safe)) || '<span class="site-icon" aria-hidden="true">—</span>'}
       <div class="visit-label"><strong title="${escape(label.title)}">${highlight(label.title, pattern)}</strong>
         ${label.detail ? `<small class="page-clue" title="${escape(label.detail)}">${highlight(label.detail, pattern)}</small>` : ""}
-        <span title="${escape(url)}">${highlight(url, pattern)}</span>
+        <span title="${escape(displayUrl(v.url))}">${highlight(url, pattern)}</span>
       </div>
       <small class="visit-source" title="${escape(source)}">${escape(source)}</small>
     </${tag}>${action}

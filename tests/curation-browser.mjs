@@ -212,10 +212,7 @@ try {
   }
   await page.setViewportSize({ width: 1360, height: 1000 });
   await page.goto(base);
-  const metadata = page
-    .locator(".resume-card")
-    .first()
-    .locator(".resume-domain");
+  const metadata = page.locator(".resume-card").first();
   const iconBox = await metadata.locator(".link-favicon").boundingBox();
   const hostBox = await metadata.locator(".resume-host").boundingBox();
   assert.ok(
@@ -231,7 +228,7 @@ try {
           "A deliberately long title that wraps across two lines to check that actions stay aligned with the adjacent short title"),
     );
   const actions = await page
-    .locator(".resume-card .actions")
+    .locator(".resume-card .row-actions")
     .evaluateAll((nodes) =>
       nodes.slice(0, 2).map((node) => node.getBoundingClientRect().right),
     );

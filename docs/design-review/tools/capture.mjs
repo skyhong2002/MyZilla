@@ -123,11 +123,12 @@ async function photograph(state) {
     else if (!state.view) await page.evaluate(() => scrollTo(0, 0));
     Object.assign(
       record,
-      await page.evaluate(() => ({
-        overflow: document.documentElement.scrollWidth - innerWidth,
+      await page.evaluate((width) => ({
+        // A phone widens its layout to fit wide content, so compare with the device.
+        overflow: document.documentElement.scrollWidth - width,
         pageHeight: document.documentElement.scrollHeight,
         h1: [...document.querySelectorAll("h1")].map((e) => e.textContent.trim()),
-      })),
+      }), size.width),
     );
     await page.screenshot({ path: `${out}/${state.id}_${sizeName}.png` });
     return record;

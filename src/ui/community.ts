@@ -78,7 +78,14 @@ const identity = `<label>帳號（3–32 字元，以小寫英數開頭，可含
 function categories(profile: any) {
   // Categories with no visits are counted, not drawn as empty bars.
   const empty = profile.categories.filter((row: any) => !row.visits).length;
-  return `<div class="category-bars">${profile.categories.filter((row: any) => row.visits).map((row: any) => `<div><div class="section-heading"><span>${esc(row.label)}</span><span>${row.percent}% · ${row.visits.toLocaleString()} 次</span></div><progress value="${row.percent}" max="100" aria-label="${esc(row.label)}"></progress></div>`).join("")}${empty ? `<p class="note">另有 ${empty} 個分類目前沒有造訪。</p>` : ""}</div>`;
+  const rows = profile.categories
+    .filter((row: any) => row.visits)
+    .sort(
+      (a: any, b: any) =>
+        Number(a.id === "other") - Number(b.id === "other") ||
+        b.visits - a.visits,
+    );
+  return `<div class="category-bars">${rows.map((row: any) => `<div class="${row.id === "other" ? "unclassified" : ""}"><div class="section-heading"><span>${esc(row.label)}</span><span>${row.percent}% · ${row.visits.toLocaleString()} 次</span></div><progress value="${row.percent}" max="100" aria-label="${esc(row.label)}"></progress></div>`).join("")}${empty ? `<p class="note">另有 ${empty} 個分類目前沒有造訪。</p>` : ""}</div>`;
 }
 function render() {
   const signedIn =
@@ -110,7 +117,7 @@ function render() {
 function login() {
   const register = new URL(location.href).searchParams.get("view") === "register";
   return `<div class="login-options list">
-    <section><h2>登入帳號</h2>
+    <section><h2 class="sr-only">登入帳號</h2>
       <form data-form="login">
         <label>帳號<input name="handle" required autocomplete="username"></label>
         <label>密碼<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="current-password"></label>
@@ -118,10 +125,10 @@ function login() {
       </form>
       <a class="google-login button" href="/auth/google/start" ${googleEnabled ? "" : "hidden"}>使用 Google 帳號登入</a>
     </section>
-    <section><h2>已有原始存取金鑰？</h2>
+    <details><summary>使用既有存取金鑰</summary>
       <p class="note">用架設時取得的金鑰開啟原有空間。之後可建立帳號或連結 Google，所有紀錄都會保留。<a href="/help.html#login">第一次登入說明</a></p>
       <form data-form="legacy"><label>存取金鑰<input name="token" type="password" required minlength="32" autocomplete="off"></label><button>使用金鑰開啟</button></form>
-    </section>
+    </details>
     <details ${register ? "open" : ""}><summary>收到加入邀請？建立帳號</summary>
       <form data-form="register"><label>邀請碼<input name="invitation" required minlength="32" autocomplete="off"></label>${identity}<button class="primary">建立私人帳號</button></form>
     </details>
@@ -264,19 +271,24 @@ async function run(
   } catch (error) {
     if (!data && !getToken() && !root.querySelector("[data-form=login]")) render();
     const message = errorMessage(error);
-    announce(message, true);
+    const firstLoad = !data && !!getToken();
+    // Sign-in and first-load errors are shown in place.
+    if (data) announce(message, true);
     const el = document.getElementById("account-error")!;
+    el.classList.toggle("error-state", firstLoad);
     el.textContent = message;
     if (!data && !getToken()) {
       if (form?.isConnected) form.prepend(el);
       el.scrollIntoView({ block: "nearest" });
     }
-    if (!data && getToken()) {
-      root.querySelector(".account-loading")?.remove();
-      const retry = document.createElement("button");
-      retry.textContent = "重新載入帳號";
-      retry.onclick = () => void run(load);
-      el.append(" ", retry);
+    if (firstLoad) {
+      root.querySelector(".community-section")?.remove();
+      el.innerHTML = `<h2>暫時讀不到帳號</h2><p>${esc(message)}</p><p class="note">帳號與朋友設定都沒有變動。</p><button class="primary">重新載入帳號</button>`;
+      el.querySelector("button")!.onclick = () => {
+        el.classList.remove("error-state");
+        render();
+        void run(load);
+      };
     }
     // A successful write may have returned a secret before a refresh failed.
     if (copyControl(output) && getToken()) {

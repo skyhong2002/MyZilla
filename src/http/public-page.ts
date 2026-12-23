@@ -32,8 +32,17 @@ li{padding:1rem clamp(12px,4vw,24px)}
 li+li{border-top:1px solid var(--rule)}
 li p{margin-bottom:0}
 .category{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;font-variant-numeric:tabular-nums}
-progress{width:100%;display:block;accent-color:var(--accent);height:10px;margin-top:.5rem}
-</style></head><body><header><a href="/">MyZilla</a></header><main>${body}</main></body></html>`;
+header a{display:inline-flex;align-items:center;gap:.6rem}
+main>small{margin-bottom:1rem}
+.bar{height:8px;margin-top:.5rem;border-radius:9px;background:var(--rule);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:9px;background:var(--accent)}
+.rest .bar i{background:var(--muted)}
+.tags{margin:.5rem 0}
+.tags span{display:inline-block;margin:0 .4rem .4rem 0;padding:.05rem .7rem;border:1px solid var(--rule);border-radius:99px;font-size:.875rem}
+ol{list-style:none;counter-reset:n;margin:1.5rem 0;padding:0;border:1px solid var(--rule);border-radius:14px;background:var(--paper)}
+ol li{position:relative;padding-left:clamp(44px,9vw,60px);counter-increment:n}
+ol li::before{content:counter(n);position:absolute;left:clamp(14px,4vw,24px);color:var(--muted);font-weight:600}
+</style></head><body><header><a href="/"><img src="/myzilla-mark.svg" width="30" height="23" alt="">MyZilla</a></header><main>${body}</main></body></html>`;
 }
 
 export function unavailable(reason: string) {

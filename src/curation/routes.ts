@@ -586,15 +586,15 @@ export function registerCuration(app: Hono, registry: Registry) {
       const heading = url
         ? `<a href="${xml(url)}" target="_blank" rel="noopener noreferrer">${title}</a>`
         : title;
-      return `<li><h2>${heading}</h2>${url ? `<small>${xml(new URL(url).hostname)}</small>` : ""}
+      return `<li><h2>${heading}</h2>${url ? `<small>${xml(new URL(url).hostname.replace(/^www\./, ""))}</small>` : ""}
         ${item.note ? `<p>${xml(item.note)}</p>` : ""}</li>`;
     });
     return c.html(publicPage(s.title, `
       <h1>${xml(s.title)}</h1>
       <small>由選集建立者分享 · ${snapshotDate(Number(row.created))} 的快照 · ${items.length} 個連結</small>
       ${s.description ? `<p>${xml(s.description)}</p>` : ""}
-      ${s.tags.length ? `<small>${s.tags.map(xml).join(" · ")}</small>` : ""}
-      <ul>${items.join("")}</ul>
+      ${s.tags.length ? `<div class="tags">${s.tags.map((t: string) => `<span>${xml(t)}</span>`).join("")}</div>` : ""}
+      <ol>${items.join("")}</ol>
       <footer>這份快照只包含建立者選擇發布的內容，不含瀏覽紀錄或共同編輯者名單。後續編輯不會更新這份快照。</footer>`));
   });
 }

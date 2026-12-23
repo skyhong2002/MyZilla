@@ -420,6 +420,9 @@ form {
 form > label {
   flex: 1 1 220px;
 }
+form > :is(button, .button) {
+  min-height: var(--control-h);
+}
 form > p,
 form > details,
 form > .note,
@@ -681,7 +684,7 @@ body:has(.app-header:not(.signed-out)) {
   align-items: center;
   justify-content: space-between;
   gap: var(--s-4);
-  max-width: var(--page-w);
+  max-width: calc(var(--page-w) + var(--gutter) * 2);
   min-height: 60px;
   margin: 0 auto;
   padding: 0 var(--gutter);
@@ -886,7 +889,6 @@ body:has(.app-header:not(.signed-out)) {
 
 /* Section switches: the same underlined row for page sections and list filters. */
 .section-tabs,
-.workspace-tabs,
 .page-nav,
 .insight-jumps {
   display: flex;
@@ -895,7 +897,6 @@ body:has(.app-header:not(.signed-out)) {
   border-bottom: 1px solid var(--border);
 }
 .section-tabs a,
-.workspace-tabs a,
 .page-nav a,
 .insight-jumps button {
   position: relative;
@@ -915,20 +916,17 @@ body:has(.app-header:not(.signed-out)) {
   white-space: nowrap;
 }
 .section-tabs a:hover,
-.workspace-tabs a:hover,
 .page-nav a:hover,
 .insight-jumps button:hover {
   background: none;
   color: var(--text);
 }
 .section-tabs a[aria-current="page"],
-.workspace-tabs a[aria-current="page"],
 .page-nav a[aria-current="page"],
 .insight-jumps button[aria-pressed="true"] {
   color: var(--accent-text);
 }
 .section-tabs a[aria-current="page"]::after,
-.workspace-tabs a[aria-current="page"]::after,
 .page-nav a[aria-current="page"]::after,
 .insight-jumps button[aria-pressed="true"]::after {
   content: "";
@@ -945,8 +943,212 @@ body:has(.app-header:not(.signed-out)) {
 .insight-jumps .mz-icon {
   display: none;
 }
+/* Filters of one list are a segmented control, so they never read as pages. */
+.workspace-tabs {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-m);
+  background: var(--surface-2);
+}
+.workspace-tabs a {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  padding: 4px 14px;
+  border-radius: var(--r-s);
+  color: var(--text-2);
+  font-size: var(--fs-s);
+  font-weight: 550;
+  text-align: center;
+  text-decoration: none;
+}
+.workspace-tabs a:hover {
+  color: var(--accent-text);
+}
+.workspace-tabs a[aria-current="page"] {
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  color: var(--accent-text);
+  font-weight: 700;
+}
 /* The sidebar already lists these; the row is for phones. */
 .section-tabs {
+  display: none;
+}
+
+/* Row menus */
+.more-menu {
+  position: relative;
+  margin: 0;
+}
+.more-menu > summary {
+  color: var(--text-2);
+  justify-content: center;
+  width: 40px;
+  min-height: 36px;
+  border-radius: var(--r-s);
+}
+.more-menu > summary::before {
+  display: none;
+}
+.more-menu > summary .mz-icon {
+  width: 20px;
+  height: 20px;
+}
+.more-menu > summary:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.more-menu[open] > summary {
+  margin: 0;
+  background: var(--surface-3);
+}
+.more-menu .menu {
+  position: absolute;
+  z-index: 15;
+  top: calc(100% + 4px);
+  right: 0;
+  display: grid;
+  min-width: 190px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+.more-menu.opens-up .menu {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.more-menu .menu :is(button, a) {
+  justify-content: flex-start;
+  border-color: transparent;
+  background: transparent;
+}
+.more-menu .menu :is(button, a):hover {
+  background: var(--surface-2);
+}
+/* One visited page; see pageRow(). */
+.page-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.page-row > .link-favicon {
+  flex: none;
+  margin: 0;
+}
+.page-row > time {
+  flex: none;
+  width: 2.8em;
+  color: var(--text-3);
+  font-size: var(--fs-s);
+  font-variant-numeric: tabular-nums;
+}
+.page-row-body {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.page-row-body > a {
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.page-row-body > a:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+.page-row-body > :is(a, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-row-body > small {
+  font-size: var(--fs-xs);
+}
+.page-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.page-rows > li {
+  margin: 0;
+  padding: 4px 0;
+}
+
+/* First steps for an empty account. */
+.start-guide {
+  padding: var(--s-5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-l);
+  background: var(--surface);
+}
+.start-guide > p {
+  color: var(--text-2);
+}
+.start-guide ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-5);
+  margin: var(--s-5) 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.start-guide li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0;
+  counter-increment: step;
+}
+.start-guide li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-bottom: var(--s-2);
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.start-guide h3 {
+  margin: 0;
+  font-size: var(--fs-m);
+}
+.start-guide li p {
+  flex: 1;
+  margin: 2px 0 var(--s-3);
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+
+/* What can be done with a visited page; see rowActions(). */
+.row-actions {
+  display: flex;
+  flex: none;
+}
+.row-actions > :is(button, a.button) {
+  padding-inline: 10px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+}
+.row-actions > :is(button, a.button):hover {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.row-menu {
   display: none;
 }
 
@@ -981,7 +1183,6 @@ body:has(.app-header:not(.signed-out)) {
 .topic-card,
 .topic-preview,
 .collection-card,
-.resume-card,
 .welcome-card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1240,6 +1441,7 @@ body:has(dialog.ux-confirm[open]) .ux-inline-status {
   display: none;
 }
 dialog {
+  --dialog-pad: var(--s-5);
   width: min(560px, calc(100vw - 32px));
   max-height: calc(100vh - 48px);
   padding: var(--s-5);
@@ -1290,6 +1492,62 @@ dialog .heading {
   box-shadow: var(--shadow-2);
 }
 
+.choice {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.choice legend {
+  padding: 0 0 6px;
+  color: var(--text-2);
+  font-size: var(--fs-s);
+  font-weight: 550;
+}
+.choice label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-m);
+  cursor: pointer;
+}
+.choice label:has(:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.choice input {
+  margin-top: 2px;
+}
+.choice label > span {
+  display: grid;
+}
+.choice strong {
+  color: var(--text);
+}
+.choice small {
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+/* The way out and the main action stay in reach however long the form is. */
+.dialog-actions {
+  position: sticky;
+  bottom: calc(var(--dialog-pad) * -1);
+  z-index: 2;
+  justify-content: flex-end;
+  margin: 0 calc(var(--dialog-pad) * -1) calc(var(--dialog-pad) * -1);
+  padding: var(--s-3) var(--dialog-pad);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.dialog-close {
+  width: 40px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
 /* Curation dialogs open from every page. */
 .curation-dialog section {
   padding: var(--s-4) 0;
@@ -1355,7 +1613,7 @@ dialog .heading {
   color: var(--text-2);
   font: 700 11px / 1 var(--font-sans);
   overflow: hidden;
-  vertical-align: -4px;
+  vertical-align: 1px;
 }
 .link-favicon {
   margin-right: 8px;
@@ -1529,11 +1787,11 @@ dialog .heading {
     background: transparent;
   }
   .app-side .app-nav {
-    gap: var(--s-4);
+    gap: 12px;
     padding: 0 var(--s-4) var(--s-4);
   }
   .app-side .nav-group {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
   }
   .app-side .nav-label {
@@ -1541,8 +1799,14 @@ dialog .heading {
     padding: 0;
   }
   .app-side .nav-group a {
-    min-height: 44px;
-    padding: 8px 12px;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 4px;
+    min-height: 62px;
+    padding: 6px 2px;
+    font-size: 0.8125rem;
+    text-align: center;
     background: var(--surface-2);
     color: var(--text);
   }
@@ -1557,8 +1821,28 @@ dialog .heading {
   .app-account {
     padding-bottom: calc(var(--s-2) + env(safe-area-inset-bottom));
   }
+  .row-actions {
+    display: none;
+  }
+  .row-menu {
+    display: block;
+    flex: none;
+  }
+  .more-menu > summary {
+    width: 44px;
+  }
   .section-tabs {
     display: flex;
+  }
+  .page-row-body > a {
+    padding-block: 2px;
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .start-guide ol {
+    grid-template-columns: minmax(0, 1fr);
   }
   .section-tabs a {
     flex: 1;
@@ -1588,10 +1872,30 @@ dialog .heading {
     padding: var(--s-4);
   }
   dialog {
+    --dialog-pad: var(--s-4);
     padding: var(--s-4);
+    max-height: calc(100dvh - 24px);
+  }
+  .choice {
+    grid-template-columns: 1fr;
   }
 }
 @media (pointer: coarse) {
+  :root {
+    --control-h: 44px;
+  }
+  .heading > a,
+  .section-heading > a,
+  .back-link,
+  .site-main section > a:not(.button),
+  .collection-side a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .workspace-tabs a {
+    min-height: 40px;
+  }
   button,
   .button,
   a.button,
@@ -1608,8 +1912,8 @@ dialog .heading {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition: none !important;
   }
 }
 @media (forced-colors: active) {

@@ -239,7 +239,7 @@ try {
   await page.getByRole("button", { name: "關閉通知", exact: true }).click();
   await page
     .locator("#primary-nav")
-    .getByRole("link", { name: "匯入與工具", exact: true })
+    .getByRole("link", { name: "備份與還原", exact: true })
     .click();
   await page.getByRole("button", { name: "復原收藏", exact: true }).click();
   await expect(

@@ -8,7 +8,6 @@
 .community-main :is(h2, h3) { font-size: var(--fs-l); }
 .community-main .page-nav { flex-wrap: wrap; }
 .community-main .page-nav a { min-height: 44px; white-space: normal; }
-#community-main { max-width: calc(1020px + 2 * var(--gutter)); }
 #community-main.login-main { max-width: calc(480px + 2 * var(--gutter)); }
 .login-main .page-head { margin-bottom: var(--s-4); }
 .login-options > * { padding: var(--s-5); }
@@ -21,7 +20,6 @@
 .login-options [data-form="legacy"] label { flex-basis: 190px; }
 .login-options :is(.primary, .google-login) { min-height: 44px; width: 100%; }
 .login-options .google-login { margin-top: var(--s-3); }
-.login-options section + section h2 { font-size: var(--fs-m); }
 .login-options summary { font-size: var(--fs-m); }
 .login-options details, #account-error { scroll-margin-block: 80px; }
 .login-options form #account-error { flex-basis: 100%; }
@@ -92,13 +90,15 @@
   font-variant-numeric: tabular-nums;
 }
 .category-bars progress { display: block; }
+.category-bars .unclassified progress::-webkit-progress-value { background: var(--text-3); }
+.category-bars .unclassified progress::-moz-progress-bar { background: var(--text-3); }
 #category-sites .note { margin: 8px 0; }
 #category-sites .source-row { gap: 6px 16px; }
 #category-sites .source-row > div:first-child { flex: 1 1 9rem; min-width: 0; }
 #category-sites select { width: auto; min-width: min(10em, 100%); }
 #category-sites .actions { justify-content: flex-end; }
 #category-sites .source-row strong { font-weight: 550; font-size: var(--fs-s); }
-#community-main :is(.account-friends, .account-shares) { max-width: 48rem; }
+#community-main :is(.account-account, .account-friends, .account-shares) { max-width: 60rem; }
 #community-main :is([data-form="share"], [data-form="friend"]) { max-width: 28rem; }
 #community-main .match {
   border: 0;

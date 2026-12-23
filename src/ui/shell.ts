@@ -73,7 +73,7 @@ const groups: [string, Item[]][] = [
       ["search", "搜尋記錄", "search"],
       ["links", "短網址管理", "link"],
       ["online", "線上使用者", "users"],
-      ["tools", "匯入與工具", "download"],
+      ["tools", "備份與還原", "download"],
     ],
   ],
 ];
@@ -137,14 +137,20 @@ export function siteHeader({
 ${account ? `<div class="app-account">${account}</div>` : ""}</div>
 <nav class="tab-bar" aria-label="快速導覽">${quick.join("")}</nav></div>`;
 }
+const shortLabels: Partial<Record<Section, string>> = {
+  search: "搜尋",
+  links: "短網址",
+  online: "線上",
+  tools: "備份",
+};
 // The page that is open inside a group, for phones where the sidebar is hidden.
 export function sectionTabs(active: Section, label: string) {
   const group = groups.find(([, items]) => items.some(([id]) => id === active));
-  if (!group) return "";
+  if (!group || group[1].length < 2) return "";
   return `<nav class="section-tabs" aria-label="${label}">${group[1]
     .map(
       ([id, name]) =>
-        `<a href="#${id}" ${id === active ? 'aria-current="page"' : ""}>${name.replace("我的", "")}</a>`,
+        `<a href="#${id}" ${id === active ? 'aria-current="page"' : ""}>${shortLabels[id] ?? name.replace("我的", "")}</a>`,
     )
     .join("")}</nav>`;
 }

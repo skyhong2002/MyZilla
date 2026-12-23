@@ -87,11 +87,11 @@ export function installIcons(root: HTMLElement) {
   let scheduled = false;
   const decorate = () => {
     scheduled = false;
-    for (const node of root.querySelectorAll<HTMLElement>("nav a,button,h2")) {
+    for (const node of root.querySelectorAll<HTMLElement>("nav a,button")) {
       if (node.querySelector("svg") || node.classList.contains("site-icon"))
         continue;
       // Date-range buttons are words, not destinations.
-      if (node.closest(".period")) continue;
+      if (node.closest(".period, .section-tabs, .insight-jumps")) continue;
       const text = node.textContent?.trim() ?? "";
       const name = labels.find(([pattern]) => pattern.test(text))?.[1];
       if (name) node.insertAdjacentHTML("afterbegin", icon(name));

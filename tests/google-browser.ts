@@ -111,6 +111,7 @@ try {
     db.prepare("SELECT COUNT(*) AS n FROM google_identities").get()!.n,
     0,
   );
+  await page.getByText("使用既有存取金鑰", { exact: true }).click();
   await page.locator('[data-form="legacy"] input[name="token"]').fill(master);
   await page.getByRole("button", { name: "使用金鑰開啟", exact: true }).click();
   await page

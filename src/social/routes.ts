@@ -193,15 +193,24 @@ export function registerSocial(app: Hono, registry: Registry) {
     const value = JSON.parse(row.snapshot as string) as {
       name: string;
     } & ReturnType<typeof summary>;
-    const rows = value.categories.map((row) =>
-      `<li><div class="category"><strong>${xml(row.label)}</strong><span>${xml(String(row.percent))}% · ${xml(row.visits.toLocaleString())} 次</span></div>
-      <progress aria-label="${xml(row.label)}" max="100" value="${xml(String(row.percent))}"></progress></li>`,
+    const seen = value.categories
+      .filter((row) => row.visits)
+      .sort(
+        (a, b) =>
+          Number(a.id === "other") - Number(b.id === "other") ||
+          b.visits - a.visits,
+      );
+    const none = value.categories.filter((row) => !row.visits);
+    const rows = seen.map(
+      (row) =>
+        `<li${row.id === "other" ? ' class="rest"' : ""}><div class="category"><strong>${xml(row.label)}</strong><span>${xml(String(row.percent))}% · ${xml(row.visits.toLocaleString())} 次</span></div><div class="bar" aria-hidden="true"><i style="width:${Number(row.percent)}%"></i></div></li>`,
     );
     return c.html(publicPage("興趣摘要", `
       <h1>${xml(value.name)} 的瀏覽興趣</h1>
       <small>興趣摘要快照 · ${snapshotDate(value.generatedAt)}</small>
       <p>共 ${xml(value.total.toLocaleString())} 次造訪，其中 ${xml(value.classified.toLocaleString())} 次已分類。</p>
       <ul>${rows.join("")}</ul>
+      ${none.length ? `<small>沒有造訪的分類：${none.map((row) => xml(row.label)).join("、")}</small>` : ""}
       <footer>依網站規則及使用者的修正分類，不推論人格。快照不會隨後續瀏覽更新，也不含網址、標題、來源裝置或個別造訪時間。</footer>`));
   });
 }

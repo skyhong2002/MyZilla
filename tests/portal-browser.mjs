@@ -99,7 +99,7 @@ try {
   await dialog.locator('[name="wishlist"]').check();
   await dialog.getByRole("button", { name: "儲存", exact: true }).click();
   await page
-    .getByText("評分 9/10 · 看過 2 次 · 願望清單 · 收藏：DVD", { exact: true })
+    .getByText("願望清單 · 看過 2 次 · 收藏：DVD", { exact: true })
     .waitFor();
   await page.locator(".more-menu summary").first().click();
   await page.getByRole("button", { name: "朋友觀影概況", exact: true }).click();
@@ -117,7 +117,7 @@ try {
     .waitFor();
   await page.getByRole("button", { name: "再次搜尋", exact: true }).click();
   await page.getByText(/Google · 2 次/).waitFor();
-  await page.getByRole("link", { name: "匯入與工具", exact: true }).click();
+  await page.getByRole("link", { name: "備份與還原", exact: true }).click();
   const downloaded = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "下載 JSON 備份", exact: true })
