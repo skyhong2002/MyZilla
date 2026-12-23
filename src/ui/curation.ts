@@ -30,6 +30,9 @@ export function rowActions(p: Pick) {
 export function topicLink(id: string, label: string, range = "") {
   return `<a class="button" href="/?topic=${encodeURIComponent(id)}&topicName=${encodeURIComponent(label)}${range ? "&" + range : ""}#inbox">挑選相關頁面 →</a>`;
 }
+// Every form dialog ends the same way: 取消 on the left, the action on the right.
+export const dialogActions = (primary: string) =>
+  `<div class="actions dialog-actions"><button type="button" data-dismiss>取消</button>${primary}</div>`;
 export function modal(title: string, body: string) {
   const previous = document.getElementById("curation-dialog");
   if (previous) return previous as HTMLDialogElement;
@@ -47,8 +50,8 @@ export function modal(title: string, body: string) {
     }
   };
   dialog
-    .querySelector("[data-dismiss]")!
-    .addEventListener("click", () => void close());
+    .querySelectorAll("[data-dismiss]")
+    .forEach((b) => b.addEventListener("click", () => void close()));
   dialog.addEventListener("cancel", (e) => {
     e.preventDefault();
     void close();
@@ -175,6 +178,7 @@ export async function chooseDestination(
                 "加入共用選集？",
                 `所選的 ${picks.length} 個連結與推薦理由將讓這份選集的讀者及共同編輯者看到。`,
                 "加入選集",
+                false,
               ))
             )
               return;

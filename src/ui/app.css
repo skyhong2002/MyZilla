@@ -31,6 +31,7 @@
   --success: #1f7a4a;
   --success-soft: #e3f3ea;
   --danger: #b42318;
+  --danger-solid: #b42318;
   --danger-soft: #fdecea;
   --focus: #4a4ccf;
   --chart-1: #2a78d6;
@@ -54,8 +55,8 @@
   --s-5: 24px;
   --s-6: 32px;
   --s-7: 48px;
-  --fs-xs: 0.84375rem;
-  --fs-s: 0.875rem;
+  --fs-xs: 0.875rem;
+  --fs-s: 0.9375rem;
   --fs-m: 1rem;
   --fs-l: 1.125rem;
   --fs-xl: 1.375rem;
@@ -64,7 +65,7 @@
   --control-h: 40px;
   --page-w: 1160px;
   --gutter: 40px;
-  --side-w: 232px;
+  --side-w: 236px;
   --side-bg: #f0efea;
 }
 @media (prefers-color-scheme: dark) {
@@ -151,6 +152,12 @@ h3 {
 }
 p {
   margin: 0 0 var(--s-3);
+}
+p,
+small,
+li,
+a {
+  text-wrap: pretty;
 }
 p:last-child {
   margin-bottom: 0;
@@ -269,6 +276,15 @@ button.primary:hover,
 .button.primary:hover {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
+}
+button.danger {
+  background: var(--danger-solid);
+  border-color: var(--danger-solid);
+  color: #fff;
+}
+button.danger:hover {
+  background: color-mix(in srgb, var(--danger-solid) 85%, #000);
+  border-color: transparent;
 }
 button:disabled,
 button[aria-disabled="true"] {
@@ -601,7 +617,7 @@ body:has(.app-header:not(.signed-out)) {
 .nav-label {
   padding: 0 10px 4px;
   color: var(--text-3);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.5;
 }
@@ -1429,7 +1445,7 @@ button .mz-icon {
   background: color-mix(in srgb, currentColor 14%, transparent);
 }
 .ux-toast.ux-error {
-  background: var(--danger);
+  background: var(--danger-solid);
   color: #fff;
 }
 .ux-inline-status {
@@ -1736,11 +1752,11 @@ dialog .heading {
     width: 22px;
     height: 22px;
   }
-  .tab-bar [aria-current="page"] {
+  .tab-bar :is([aria-current="page"], .current) {
     color: var(--accent-text);
     font-weight: 700;
   }
-  .tab-bar [aria-current="page"]::before {
+  .tab-bar :is([aria-current="page"], .current)::before {
     content: "";
     position: absolute;
     top: 0;
@@ -1834,6 +1850,10 @@ dialog .heading {
   .section-tabs {
     display: flex;
   }
+  button,
+  .button {
+    min-height: 40px;
+  }
   .page-row-body > a {
     padding-block: 2px;
     display: -webkit-box;
@@ -1918,7 +1938,7 @@ dialog .heading {
 }
 @media (forced-colors: active) {
   .app-nav a[aria-current="page"],
-  .tab-bar [aria-current="page"] {
+  .tab-bar :is([aria-current="page"], .current) {
     outline: 2px solid CanvasText;
   }
 }

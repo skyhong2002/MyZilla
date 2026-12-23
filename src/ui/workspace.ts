@@ -14,6 +14,7 @@ import { engines } from "../portal/model";
 import {
   captureButton,
   chooseDestination,
+  dialogActions,
   dialogJob,
   modal,
   rowActions,
@@ -314,7 +315,7 @@ export function installWorkspace(
     const id = d?.id ?? crypto.randomUUID();
     const dialog = modal(
       d ? "編輯選集" : "建立主題選集",
-      `<form><label>選集名稱<input name="title" required maxlength="200" autofocus value="${esc(d?.title)}"></label><label>介紹<textarea name="description" maxlength="10000">${esc(d?.description)}</textarea></label><label>標籤（以逗號分隔）<input name="tags" value="${esc(d?.tags.join(", ") ?? "")}"></label><fieldset class="choice"><legend>誰能看</legend><label><input type="radio" name="visibility" value="private" ${d?.visibility === "friends" ? "" : "checked"}><span><strong>自己與共同編輯者</strong><small>只有你指定的朋友能看與編輯。</small></span></label><label><input type="radio" name="visibility" value="friends" ${d?.visibility === "friends" ? "checked" : ""}><span><strong>所有已接受的朋友</strong><small>朋友會看到標題、介紹、標籤、連結與推薦理由。</small></span></label></fieldset><div class="actions dialog-actions"><button class="primary">儲存選集</button></div></form>`,
+      `<form><label>選集名稱<input name="title" required maxlength="200" autofocus value="${esc(d?.title)}"></label><label>介紹<textarea name="description" maxlength="10000">${esc(d?.description)}</textarea></label><label>標籤（以逗號分隔）<input name="tags" value="${esc(d?.tags.join(", ") ?? "")}"></label><fieldset class="choice"><legend>誰能看</legend><label><input type="radio" name="visibility" value="private" ${d?.visibility === "friends" ? "" : "checked"}><span><strong>自己與共同編輯者</strong><small>只有你指定的朋友能看與編輯。</small></span></label><label><input type="radio" name="visibility" value="friends" ${d?.visibility === "friends" ? "checked" : ""}><span><strong>所有已接受的朋友</strong><small>朋友會看到標題、介紹、標籤、連結與推薦理由。</small></span></label></fieldset>${dialogActions(`<button class="primary">儲存選集</button>`)}</form>`,
     );
     dialog.querySelector("form")!.onsubmit = (e) => {
       e.preventDefault();
@@ -428,7 +429,7 @@ export function installWorkspace(
       if (name === "paste") {
         const dialog = modal(
           "加入連結",
-          `<form><label>網址<input name="url" type="url" required maxlength="8000" placeholder="https://" autofocus></label><label>標題<input name="title" required maxlength="500"></label><label>推薦理由（選填）<textarea name="note" maxlength="10000" rows="3"></textarea></label><p class="note">${d ? `加入「${esc(d.title)}」，可見範圍與這份選集相同。` : "先放進待整理，只有自己看得到。"}</p><div class="actions dialog-actions"><button class="primary">加入</button></div></form>`,
+          `<form><label>網址<input name="url" type="url" required maxlength="8000" placeholder="https://" autofocus></label><label>標題<input name="title" required maxlength="500"></label><label>推薦理由（選填）<textarea name="note" maxlength="10000" rows="3"></textarea></label><p class="note">${d ? `加入「${esc(d.title)}」，可見範圍與這份選集相同。` : "先放進待整理，只有自己看得到。"}</p>${dialogActions(`<button class="primary">加入</button>`)}</form>`,
         );
         dialog.querySelector("form")!.onsubmit = (e) => {
           e.preventDefault();
@@ -479,7 +480,7 @@ export function installWorkspace(
         const item = d.items.find((v: any) => v.id === id);
         const dialog = modal(
           "寫下推薦理由",
-          `<form><label>標題<input name="title" maxlength="500" required value="${esc(item.title)}"></label><label>為什麼值得看<textarea name="note" maxlength="10000" rows="4" autofocus>${esc(item.note)}</textarea></label><div class="actions dialog-actions"><button class="primary">儲存推薦理由</button></div></form>`,
+          `<form><label>標題<input name="title" maxlength="500" required value="${esc(item.title)}"></label><label>為什麼值得看<textarea name="note" maxlength="10000" rows="4" autofocus>${esc(item.note)}</textarea></label>${dialogActions(`<button class="primary">儲存推薦理由</button>`)}</form>`,
         );
         dialog.querySelector("form")!.onsubmit = (e) => {
           e.preventDefault();
@@ -574,7 +575,7 @@ export function installWorkspace(
       if (name === "share") {
         const dialog = modal(
           "預覽與分享",
-          `<p>持有連結的人能看到下列內容。這份快照不會隨之後的編輯更新；可隨時撤銷。</p><section class="share-preview"><h3>${esc(d.title)}</h3><p>${esc(d.description)}</p><p>${d.tags.map(esc).join(" · ")}</p><ol>${d.items.map((v: any) => `<li><strong>${esc(v.title)}</strong><p class="item-url">${esc(displayUrl(v.url))}</p><p>${esc(v.note)}</p></li>`).join("")}</ol></section><form><label>連結有效期<select name="days"><option value="1">1 天</option><option value="7" selected>7 天</option><option value="30">30 天</option></select></label><div class="actions dialog-actions"><button class="primary" ${!d.items.length ? "disabled" : ""}>建立分享連結</button></div></form>`,
+          `<p>持有連結的人能看到下列內容。這份快照不會隨之後的編輯更新；可隨時撤銷。</p><section class="share-preview"><h3>${esc(d.title)}</h3><p>${esc(d.description)}</p><p>${d.tags.map(esc).join(" · ")}</p><ol>${d.items.map((v: any) => `<li><strong>${esc(v.title)}</strong><p class="item-url">${esc(displayUrl(v.url))}</p><p>${esc(v.note)}</p></li>`).join("")}</ol></section><form><label>連結有效期<select name="days"><option value="1">1 天</option><option value="7" selected>7 天</option><option value="30">30 天</option></select></label>${dialogActions(`<button class="primary" ${!d.items.length ? "disabled" : ""}>建立分享連結</button>`)}</form>`,
         );
         dialog.querySelector("form")!.onsubmit = (e) => {
           e.preventDefault();

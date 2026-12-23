@@ -66,13 +66,15 @@ export function confirmAction(
   title: string,
   description: string,
   verb = "確認",
+  // Most confirmations guard something that is lost or cut off; those are red.
+  danger = true,
 ): Promise<boolean> {
   const opener = document.activeElement as HTMLElement;
   const dialog = document.createElement("dialog");
   dialog.className = "ux-confirm";
   dialog.setAttribute("aria-labelledby", "ux-confirm-title");
   dialog.setAttribute("aria-describedby", "ux-confirm-description");
-  dialog.innerHTML = `<h2 id="ux-confirm-title">${escapeText(title)}</h2><p id="ux-confirm-description">${escapeText(description)}</p><div class="actions"><button data-cancel autofocus>取消</button><button data-confirm class="primary">${escapeText(verb)}</button></div>`;
+  dialog.innerHTML = `<h2 id="ux-confirm-title">${escapeText(title)}</h2><p id="ux-confirm-description">${escapeText(description)}</p><div class="actions"><button data-cancel autofocus>取消</button><button data-confirm class="${danger ? "danger" : "primary"}">${escapeText(verb)}</button></div>`;
   const stopIcons = installIcons(dialog);
   dialog.addEventListener("close", stopIcons, { once: true });
   document.body.append(dialog);

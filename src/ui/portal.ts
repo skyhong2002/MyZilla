@@ -43,7 +43,7 @@ const labels: Record<string, string> = {
   article: "我的網摘",
   movie: "我的電影",
   mood: "我的心情",
-  search: "搜尋記錄",
+  search: "搜尋紀錄",
   links: "短網址管理",
   online: "線上使用者",
   tools: "備份與還原",
@@ -204,10 +204,10 @@ function links() {
   }<p class="note">完整短網址只在建立時顯示一次，伺服器不保留原文；遺失時撤銷後重新建立即可。刪除收藏、撤銷或到期後，連結就會失效。</p>`;
 }
 function searches() {
-  return `${pageHead("搜尋記錄", "記下你從這裡或「今天」送往外部網站的關鍵字，只有自己看得到。")}<form class="external-search" data-form="search"><label><span class="sr-only">關鍵字</span><input name="query" type="search" required maxlength="2000" placeholder="搜尋外部網站"></label><label><span class="sr-only">搜尋網站</span><select name="engine">${options(Object.fromEntries(Object.entries(engines).map(([id, value]) => [id, value.label])), "google")}</select></label><button class="primary">${icon("search")}搜尋並記錄</button></form>${
+  return `${pageHead("搜尋紀錄", "記下你從這裡或「今天」送往外部網站的關鍵字，只有自己看得到。")}<form class="external-search" data-form="search"><label><span class="sr-only">關鍵字</span><input name="query" type="search" required maxlength="2000" placeholder="搜尋外部網站"></label><label><span class="sr-only">搜尋網站</span><select name="engine">${options(Object.fromEntries(Object.entries(engines).map(([id, value]) => [id, value.label])), "google")}</select></label><button class="primary">${icon("search")}搜尋並記錄</button></form>${
     listing.items.length
       ? `<div class="list">${listing.items.map((item: any) => `<article class="record-row"><div><h2>${esc(item.query)}</h2><p>${esc(engines[item.engine as keyof typeof engines]?.label)} · ${item.uses} 次 · ${esc(recentTime(item.last_used))}</p></div><div class="actions"><button data-action="search-again" data-id="${item.id}">再次搜尋</button><button data-action="delete-search" data-id="${item.id}">刪除</button></div></article>`).join("")}</div>`
-      : '<p class="empty">尚無搜尋記錄。</p>'
+      : '<p class="empty">尚無搜尋紀錄。</p>'
   }${pagination()}`;
 }
 const newLabel = () =>
@@ -558,6 +558,7 @@ root.addEventListener("submit", (event) => {
             "確認匯入收藏",
             `共 ${backup.items.length} 筆，其中 ${replace} 筆會更新現有項目，${shared} 筆會分享給已接受的朋友。匯入不會刪除其他收藏。`,
             "開始匯入",
+            false,
           ))
         )
           return;
@@ -743,9 +744,9 @@ root.addEventListener("click", (event) => {
       case "delete-search":
         if (
           !(await confirmAction(
-            "刪除這筆搜尋記錄？",
+            "刪除這筆搜尋紀錄？",
             `「${item.query}」的搜尋次數也會一併移除，無法復原。`,
-            "刪除記錄",
+            "刪除紀錄",
           ))
         )
           return;

@@ -70,7 +70,7 @@ const groups: [string, Item[]][] = [
   [
     "工具",
     [
-      ["search", "搜尋記錄", "search"],
+      ["search", "搜尋紀錄", "search"],
       ["links", "短網址管理", "link"],
       ["online", "線上使用者", "users"],
       ["tools", "備份與還原", "download"],
@@ -117,7 +117,7 @@ export function siteHeader({
           ([id, label, name, covers]) =>
             `<a href="${address(id)}" data-covers="${covers.join(" ")}" ${page === "dashboard" && dashboardViews.has(id) ? `data-tab-view="${id}"` : ""} ${covers.includes(active) ? 'aria-current="page"' : ""}>${icon(name)}<span>${label}</span></a>`,
         ),
-        `<button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="app-side">${icon("menu")}<span>選單</span></button>`,
+        `<button type="button" class="nav-toggle${tabs.some((t) => t[3].includes(active)) ? "" : " current"}" data-nav-toggle aria-expanded="false" aria-controls="app-side">${icon("menu")}<span>選單</span></button>`,
       ];
   const brand = (href: string) =>
     `<a class="app-wordmark" href="${href}"><img src="./myzilla-mark.svg" width="40" height="30" alt=""><strong>MyZilla</strong></a>`;

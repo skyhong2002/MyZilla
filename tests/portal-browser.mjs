@@ -107,7 +107,7 @@ try {
     .getByText("1 人收藏此片 · 1 人評分 · 平均 9/10", { exact: true })
     .waitFor();
   await dialog.getByRole("button", { name: "關閉", exact: true }).click();
-  await page.getByRole("link", { name: "搜尋記錄", exact: true }).click();
+  await page.getByRole("link", { name: "搜尋紀錄", exact: true }).click();
   await page
     .locator('[data-form="search"] [name="query"]')
     .fill("fixture only");

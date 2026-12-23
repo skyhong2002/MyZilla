@@ -85,7 +85,7 @@ const viewCopy: Record<View, string> = {
   history: "在所選期間的全部紀錄中搜尋標題或網址。",
   insights: "從頁面標題和網址，找出反覆出現的主題與探索路徑。",
   recap: "回看這段期間的造訪次數，以及各連結的推估停留時間。",
-  settings: extension ? "管理這個設定檔的記錄、連線與同步。" : "管理連線、匯入既有歷史，核對每個來源的同步筆數。",
+  settings: extension ? "管理這個設定檔的紀錄、連線與同步。" : "管理連線、匯入既有歷史，核對每個來源的同步筆數。",
 };
 $("app").innerHTML = `
 <a class="skip-link" href="#page-title">跳到主要內容</a>
@@ -102,7 +102,7 @@ ${siteHeader({ page: "dashboard", active: state.view, extension, signedOut: !ext
 <div id="message" role="status" aria-live="polite"${token ? ' class="sr-only"' : ""}>${token ? "正在讀取你的瀏覽紀錄…" : ""}</div>
 <section id="settings" aria-labelledby="connection-title">
   <div id="capture-controls" class="control-row" ${extension ? "" : "hidden"}>
-    <div><h2>紀錄與同步</h2><p id="capture-status" role="status">正在讀取記錄狀態…</p><p id="sync-status" role="status"></p><p class="note">開始後才會記錄新活動。暫停後，已排程的匯入與離線資料仍會同步。</p></div>
+    <div><h2>紀錄與同步</h2><p id="capture-status" role="status">正在讀取狀態…</p><p id="sync-status" role="status"></p><p class="note">開始後才會記錄新活動。暫停後，已排程的匯入與離線資料仍會同步。</p></div>
     <div class="actions"><button id="toggle" class="primary" type="button">開始記錄</button><button id="sync" type="button">立即同步</button></div>
   </div>
   <div class="connection">
