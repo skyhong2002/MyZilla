@@ -124,7 +124,9 @@ const toggle = document.getElementById("topics-toggle")!;
 const topbar = root.querySelector<HTMLElement>(".app-topbar")!;
 const topEdge = () => topbar.getBoundingClientRect().height;
 function highlightTopic() {
-  const visible = sections.filter((section) => !section.hidden);
+  const visible = [
+    ...root.querySelectorAll<HTMLElement>(".help-sections > section:not([hidden])"),
+  ];
   const edge = topEdge() + 1;
   const atEnd = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
   let current = visible[0];
@@ -184,6 +186,18 @@ function filter() {
         node.replaceWith(parts);
       }
     }
+  }
+  // Best match first: the topic's own name, then how often the word appears.
+  const score = (index: number) =>
+    !pattern || sections[index].hidden
+      ? 0
+      : (tocLinks[index].textContent! + sections[index].querySelector("h2")!.textContent).search(pattern) >= 0
+        ? 1000
+        : sections[index].querySelectorAll("mark").length;
+  const order = sections.map((_, i) => i).sort((a, b) => score(b) - score(a) || a - b);
+  for (const i of order) {
+    sections[i].parentElement!.append(sections[i]);
+    tocLinks[i].parentElement!.append(tocLinks[i]);
   }
   const count = sections.filter((s) => !s.hidden).length;
   toggle.parentElement!.hidden = !count;

@@ -8,6 +8,7 @@ import {
   loadWorkspace,
   installWorkspace,
   hydrateHome,
+  homeLoading,
 } from "./workspace";
 import "./app.css";
 import "./portal.css";
@@ -180,11 +181,28 @@ function render() {
     ? content()
     : !token()
       ? welcome(legacyOpen)
-      : pageHead(labels[kind]) +
+      : kind === "home" && !loadFailed
+        ? homeLoading()
+        : pageHead(labels[kind]) +
         (loadFailed
           ? `<section class="error-state" role="alert"><h2>暫時讀不到你的入口</h2><p>${esc(notice)}</p><p class="note">收藏與瀏覽紀錄都沒有變動。</p><button class="primary" data-action="retry-load">重新載入</button></section>`
           : skeleton());
+  // Someone may already be typing in the home search while the rest loads.
+  const old = root.querySelector<HTMLFormElement>(".home-search");
+  const typed = old && {
+    q: (old.elements.namedItem("q") as HTMLInputElement).value,
+    where: (old.elements.namedItem("where") as HTMLSelectElement).value,
+    focused: old.contains(document.activeElement)
+      ? (document.activeElement as HTMLInputElement).name
+      : "",
+  };
   root.innerHTML = `<a class="skip-link" href="#portal-main">跳到主要內容</a><div class="portal-shell${signedIn ? "" : " portal-public"}">${header()}<div class="portal-layout"><main id="portal-main" tabindex="-1">${signedIn ? sectionTabs(kind as Section, "同組頁面") : ""}<div class="notice-row${copy ? " has-copy" : ""}"><div id="notice" class="${noticeTone}" role="status" aria-live="polite">${loadFailed && !me ? "" : esc(notice)}${noticeTone === "success" && notice.startsWith("已匯入") ? ' <a href="#bookmark">查看我的網址</a>' : ""}</div>${copy}</div>${body}</main></div>${siteFooter()}<dialog id="editor" aria-label="收藏編輯與分享"></dialog></div>`;
+  const search = root.querySelector<HTMLFormElement>(".home-search");
+  if (!typed || !search) return;
+  (search.elements.namedItem("q") as HTMLInputElement).value = typed.q;
+  (search.elements.namedItem("where") as HTMLSelectElement).value = typed.where;
+  if (typed.focused)
+    (search.elements.namedItem(typed.focused) as HTMLElement | null)?.focus();
 }
 function content() {
   if (["home", "inbox", "collections"].includes(kind))
@@ -196,7 +214,7 @@ function content() {
   return collection();
 }
 function online() {
-  return `${pageHead("線上使用者", "只列出主動開啟在線顯示、最近五分鐘使用入口的帳號。")}<section class="list"><label class="setting-row"><span><strong>顯示我在線上</strong><small>勾選後，站內登入者可看到你的名稱；最近五分鐘開啟入口視為在線。</small></span><input id="online-opt" type="checkbox" class="switch" ${me.online ? "checked" : ""}></label></section>${listing.users?.length ? `<h2 class="list-title">目前在線 <small>${listing.users.length} 人</small></h2><div class="list">${listing.users.map((u: any) => `<article class="person-row"><span class="avatar" aria-hidden="true">${esc([...u.name][0] ?? "?")}</span><span><strong>${esc(u.name)}</strong><small>@${esc(u.handle)}</small></span><a class="button" href="/community.html#friends">加入朋友</a></article>`).join("")}</div>` : '<p class="empty">目前沒有其他人開啟在線顯示。</p>'}`;
+  return `${pageHead("線上使用者", "只列出主動開啟在線顯示、最近五分鐘使用入口的帳號。")}<section class="list"><label class="setting-row"><span><strong>顯示我在線上</strong><small>開啟後，站內登入者可看到你的名稱；最近五分鐘開啟入口視為在線。</small></span><input id="online-opt" type="checkbox" class="switch" ${me.online ? "checked" : ""}></label></section>${listing.users?.length ? `<h2 class="list-title">目前在線 <small>${listing.users.length} 人</small></h2><div class="list">${listing.users.map((u: any) => `<article class="person-row"><span class="avatar" aria-hidden="true">${esc([...u.name][0] ?? "?")}</span><span><strong>${esc(u.name)}</strong><small>@${esc(u.handle)}</small></span><a class="button" href="/community.html#friends">加入朋友</a></article>`).join("")}</div>` : '<p class="empty">目前沒有其他人開啟在線顯示。</p>'}`;
 }
 function links() {
   return `${pageHead("短網址管理", "從收藏的「建立分享連結」產生。持有連結的人都能開啟該網址；修改收藏的網址，連結也會跟著更新。")}${
@@ -219,7 +237,7 @@ function collection() {
   const filters = [
     query ? `關鍵字：${esc(query)}` : "",
     scope !== "all" ? esc(scopes[scope as keyof typeof scopes]) : "",
-    audience === "friends" ? "已接受的朋友主動分享的項目" : "",
+    audience === "friends" ? "只列出已接受的朋友主動分享的項目" : "",
   ].filter(Boolean);
   const blank: Record<string, string> = {
     bookmark: "把每天會開的網站放進來，常用的會出現在「今天」。",
@@ -232,7 +250,12 @@ function collection() {
     : filtered
       ? '<div class="empty"><p>目前沒有項目。新增收藏，或調整搜尋與分類。</p></div>'
       : `<div class="empty"><h2>還沒有${esc(labels[kind].replace("我的", ""))}</h2><p>${blank[kind]}</p><button data-action="new">新增第一筆</button></div>`;
-  return `${pageHead(labels[kind], `${audience === "friends" ? "朋友分享" : "自己的收藏"}，共 ${(listing.total ?? 0).toLocaleString()} 筆`, `<button class="primary" data-action="new">${newLabel()}</button>`)}<div class="list-toolbar"><form data-form="find"><label><span class="sr-only">搜尋${labels[kind]}</span><input id="find-query" name="query" type="search" value="${esc(query)}" placeholder="${kind === "movie" ? "片名、筆記或標籤" : kind === "mood" ? "標題、筆記或標籤" : "標題、網址或標籤"}"></label><button>搜尋</button></form><div class="filters"><label><span class="sr-only">生活分類</span><select id="scope">${options({ all: "全部分類", ...scopes }, scope)}</select></label><label><span class="sr-only">排序</span><select id="sort">${options(kind === "mood" ? { created: "最新", recent: "最近修改" } : { recent: "最近使用", clicks: "最常開啟", created: "最新加入" }, sort)}</select></label><label><span class="sr-only">內容來源</span><select id="audience">${options({ mine: "自己的", friends: "朋友分享" }, audience)}</select></label></div></div>${filtered ? `<div class="filter-summary"><span>${filters.join(" · ")}</span><button data-action="clear-filters">清除篩選</button></div>` : ""}${listing.items.length ? `<div class="list item-list">${listing.items.map(itemMarkup).join("")}</div>` : empty}${pagination()}`;
+  // The heading says whose list this is and what the number counts.
+  const total = (listing.total ?? 0).toLocaleString();
+  const summary = query
+    ? `符合搜尋的有 ${total} 筆`
+    : `${scope === "all" ? "" : `${esc(scopes[scope as keyof typeof scopes])}，`}共 ${total} 筆`;
+  return `${pageHead(audience === "friends" ? `朋友分享的${labels[kind].replace("我的", "")}` : labels[kind], summary, audience === "friends" ? "" : `<button class="primary" data-action="new">${newLabel()}</button>`)}<div class="list-toolbar"><form data-form="find"><label><span class="sr-only">搜尋${labels[kind]}</span><input id="find-query" name="query" type="search" value="${esc(query)}" placeholder="${kind === "movie" ? "片名、筆記或標籤" : kind === "mood" ? "標題、筆記或標籤" : "標題、網址或標籤"}"></label><button>搜尋</button></form><div class="filters"><label><span class="sr-only">生活分類</span><select id="scope">${options({ all: "全部分類", ...scopes }, scope)}</select></label><label><span class="sr-only">排序</span><select id="sort">${options(kind === "mood" ? { created: "最新", recent: "最近修改" } : { recent: "最近使用", clicks: "最常開啟", created: "最新加入" }, sort)}</select></label><label><span class="sr-only">內容來源</span><select id="audience">${options({ mine: "自己的", friends: "朋友分享" }, audience)}</select></label></div></div>${filtered ? `<div class="filter-summary"><span>${filters.join(" · ")}</span><button data-action="clear-filters">清除篩選</button></div>` : ""}${listing.items.length ? `<div class="list item-list">${listing.items.map(itemMarkup).join("")}</div>` : empty}${pagination()}`;
 }
 // What leads a row: the site for links, the score for movies, the mood for moods.
 function lead(item: any) {
@@ -284,7 +307,15 @@ function editor(item?: any) {
   };
   const v = editing;
   const dialog = document.getElementById("editor") as HTMLDialogElement;
-  dialog.innerHTML = `<form data-form="save"><h2>${item ? "編輯" : "新增"}${labels[v.kind].replace("我的", "")}</h2>${v.kind !== "mood" ? `<label>網址${["movie"].includes(v.kind) ? "（選填）" : ""}<input name="url" type="url" value="${esc(v.url)}" placeholder="https://" ${v.kind === "movie" ? "" : "required"} maxlength="8000"></label>` : ""}<label>標題<input name="title" value="${esc(v.title)}" maxlength="500" required></label>${v.kind === "mood" ? `<label>目前心情<select name="mood">${options(moods, v.mood)}</select></label>` : ""}${v.kind === "movie" ? `<div class="form-grid"><label>評分（0 表示未評分）<input name="rating" type="number" min="0" max="10" value="${v.rating}"></label><label>看過幾次<input name="watched" type="number" min="0" max="100000" value="${v.watched}"></label></div><label>收藏媒體<input name="collection" value="${esc(v.collection)}" placeholder="DVD、Blu-ray、數位…" maxlength="500"></label><label class="check"><input name="wishlist" type="checkbox" ${v.wishlist ? "checked" : ""}>加入願望清單</label>` : ""}<div class="form-grid"><label>生活分類<select name="scope">${options(scopes, v.scope)}</select></label><label>標籤（逗號分隔）<input name="tags" value="${esc(v.tags.join(", "))}"></label></div><label>筆記／評論<textarea name="notes" maxlength="10000" rows="3">${esc(v.notes)}</textarea></label><fieldset class="choice"><legend>誰能看</legend><label><input type="radio" name="visibility" value="private" ${v.visibility === "friends" ? "" : "checked"}><span><strong>只有自己</strong><small>不會出現在朋友的畫面。</small></span></label><label><input type="radio" name="visibility" value="friends" ${v.visibility === "friends" ? "checked" : ""}><span><strong>已接受的朋友</strong><small>朋友會看到標題、網址、標籤與筆記，看不到瀏覽歷史。</small></span></label></fieldset><p class="note"><a href="/help.html#sharing" target="_blank" rel="noopener noreferrer">分享範圍說明 ↗</a></p><div class="actions dialog-actions"><button type="button" data-action="close">取消</button><button class="primary">儲存</button></div></form>`;
+  const noun = labels[v.kind].replace("我的", "");
+  const urlField = `<label>網址${v.kind === "movie" ? "（選填）" : ""}<input name="url" type="url" value="${esc(v.url)}" placeholder="https://" ${v.kind === "movie" ? "" : "required autofocus"} maxlength="8000"></label>`;
+  const titleField = `<label>${v.kind === "movie" ? "片名" : "標題"}<input name="title" value="${esc(v.title)}" maxlength="500" required ${["movie", "mood"].includes(v.kind) ? "autofocus" : ""}></label>`;
+  const visible: Record<string, string> = {
+    movie: "片名、網址、評分、觀看與收藏紀錄、標籤與短評",
+    mood: "標題、心情、標籤與筆記",
+  };
+  // Links start from the address, movies from the title, moods from the words.
+  dialog.innerHTML = `<form data-form="save"><div class="heading"><h2>${item ? "編輯" : "新增"}${noun}</h2><button type="button" class="dialog-close" data-action="close" aria-label="關閉對話框" title="關閉">${icon("close")}</button></div>${v.kind === "mood" ? `${titleField}<label>目前心情<select name="mood">${options(moods, v.mood)}</select></label>` : v.kind === "movie" ? `${titleField}<div class="form-grid"><label>評分（0 表示未評分）<input name="rating" type="number" min="0" max="10" value="${v.rating}"></label><label>看過幾次<input name="watched" type="number" min="0" max="100000" value="${v.watched}"></label></div><label class="check"><input name="wishlist" type="checkbox" ${v.wishlist ? "checked" : ""}>加入願望清單</label>` : urlField + titleField}<div class="form-grid"><label>生活分類<select name="scope">${options(scopes, v.scope)}</select></label><label>標籤（逗號分隔）<input name="tags" value="${esc(v.tags.join(", "))}"></label></div><label>${v.kind === "movie" ? "短評" : "筆記"}<textarea name="notes" maxlength="10000" rows="3">${esc(v.notes)}</textarea></label>${v.kind === "movie" ? `<div class="form-grid"><label>收藏媒體<input name="collection" value="${esc(v.collection)}" placeholder="DVD、Blu-ray、數位…" maxlength="500"></label>${urlField}</div>` : ""}<fieldset class="choice"><legend>誰能看</legend><label><input type="radio" name="visibility" value="private" ${v.visibility === "friends" ? "" : "checked"}><span><strong>只有自己</strong><small>不會出現在朋友的畫面。</small></span></label><label><input type="radio" name="visibility" value="friends" ${v.visibility === "friends" ? "checked" : ""}><span><strong>已接受的朋友</strong><small>朋友會看到${visible[v.kind] ?? "標題、網址、標籤與筆記"}，看不到瀏覽歷史。</small></span></label></fieldset><p class="note"><a href="/help.html#sharing" target="_blank" rel="noopener noreferrer">分享範圍說明 ↗</a></p><div class="actions dialog-actions"><button type="button" data-action="close">取消</button><button class="primary">儲存</button></div></form>`;
   dialog.showModal();
   dialog.oncancel = (event) => {
     if (busy) {
@@ -367,7 +398,8 @@ async function load() {
       api,
       () => version === loadVersion && credential === token(),
     );
-  if (focused) focusHeading(root.querySelector("main")!);
+  if (focused && !root.contains(document.activeElement))
+    focusHeading(root.querySelector("main")!);
   const incoming = new URL(location.href);
   if (incoming.searchParams.has("captureUrl")) {
     kind = "bookmark";
@@ -440,7 +472,7 @@ async function run(
       if (!error) {
         error = document.createElement("p");
         error.setAttribute("role", "alert");
-        dialog.prepend(error);
+        dialog.querySelector(".heading, h2")!.after(error);
       }
       error.textContent = notice;
       dialog

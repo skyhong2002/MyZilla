@@ -4,6 +4,12 @@ import { shortUrl } from "./format";
 import { favicon } from "./favicons";
 import { escapeText as esc } from "./ux";
 
+// The address of a page: with its path on wide screens, only the site on phones,
+// where the path would be cut to a few useless letters.
+export function address(url: string) {
+  const full = shortUrl(url);
+  return `<span class="address-full">${esc(full)}</span><span class="address-site">${esc(full.split("/")[0])}</span>`;
+}
 // One visited page as a compact row: site icon, title, one line of facts and
 // the two things to do with it. The extension has no collections to add to.
 export function pageRow(
@@ -12,8 +18,8 @@ export function pageRow(
   before = "",
 ) {
   const label = pageLabel(p);
-  const details = [label.detail, shortUrl(p.url)].filter(Boolean).map(esc);
-  return `<div class="page-row">${before}${favicon(p.url)}<div class="page-row-body"><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" data-favicon-checked="true">${esc(label.title)}</a><small title="${esc(p.url)}">${facts ? `${facts} · ` : ""}${details.join(" · ")}</small></div>${location.protocol.startsWith("http") ? rowActions({ url: p.url, title: p.title || p.url }) : ""}</div>`;
+  const details = [facts, esc(label.detail), address(p.url)].filter(Boolean);
+  return `<div class="page-row">${before}${favicon(p.url)}<div class="page-row-body"><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" data-favicon-checked="true">${esc(label.title)}</a><small title="${esc(p.url)}">${details.join(" · ")}</small></div>${location.protocol.startsWith("http") ? rowActions({ url: p.url, title: p.title || p.url }) : ""}</div>`;
 }
 // The first steps for an account without any data yet.
 export function startGuide(settings = "/dashboard.html#settings") {

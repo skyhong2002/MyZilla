@@ -43,12 +43,12 @@ const dashboardViews = new Set<Section>([
 const groups: [string, Item[]][] = [
   ["", [["home", "今天", "home"]]],
   [
-    "瀏覽回顧",
+    "瀏覽紀錄",
     [
       ["overview", "總覽", "grid"],
       ["history", "歷史", "clock"],
       ["insights", "洞察", "compass"],
-      ["recap", "回顧", "chart"],
+      ["recap", "停留時間", "chart"],
     ],
   ],
   [
@@ -107,7 +107,7 @@ export function siteHeader({
   const link = ([id, label, name]: Item) =>
     `<a href="${address(id)}" data-section="${id}" ${page === "dashboard" && dashboardViews.has(id) ? `data-view="${id}"` : ""} ${active === id ? 'aria-current="page"' : ""}>${icon(name)}<span>${label}</span></a>`;
   const shown = extension
-    ? groups.filter(([label]) => label === "瀏覽回顧")
+    ? groups.filter(([label]) => label === "瀏覽紀錄")
     : groups;
   const bottom = extension ? footer.slice(0, 1) : footer;
   const quick = extension

@@ -335,7 +335,7 @@ try {
   const oldKey = (await api("/api/community/device-token", "POST")).token;
   await page.goto(base + "/community.html");
   await page
-    .getByRole("button", { name: "建立／更換同步金鑰", exact: true })
+    .getByRole("button", { name: "更換同步金鑰", exact: true })
     .click();
   await expect(page.locator(".ux-confirm")).toContainText("每個瀏覽器設定檔");
   await page.locator(".ux-confirm [data-cancel]").click();
@@ -348,7 +348,7 @@ try {
     200,
   );
   await page
-    .getByRole("button", { name: "建立／更換同步金鑰", exact: true })
+    .getByRole("button", { name: "更換同步金鑰", exact: true })
     .click();
   await page.locator(".ux-confirm [data-confirm]").click();
   await expect(page.locator("#community-message")).toContainText("同步金鑰（");

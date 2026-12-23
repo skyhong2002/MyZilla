@@ -23,19 +23,29 @@ const date = (n: number) => new Date(n).toLocaleDateString("zh-TW");
 const empty = (s: string) => `<p class="insight-empty">${s}</p>`;
 const evidence = (id: string) =>
   `<details class="insight-evidence" data-evidence="${esc(id)}"><summary>查看依據</summary><div></div></details>`;
-function changeCard(t: any, comparison: any) {
-  const lead = t.previous === 0 ? "最近開始看" : t.current === 0 ? "最近沒再看"
-    : t.delta > 0 ? "最近更常看" : "最近較少看";
-  const delta = t.delta > 0 ? `+${t.delta}` : t.delta;
-  const share = (n: number, all: number) =>
-    `${all ? Math.round((n / all) * 100) : 0}%`;
-  return `<h3>${lead} ${esc(t.label)}</h3>
-    <p>占這一期看過內容的 ${share(t.current, comparison.currentUnits)}，前一期是 ${share(t.previous, comparison.previousUnits)}。</p>
-    <details class="change-method"><summary>怎麼算的</summary>
+const share = (n: number, all: number) =>
+  `${all ? Math.round((n / all) * 100) : 0}%`;
+// A shift of a point or two is listed, but not announced as a change of habit.
+const minor = (t: any) =>
+  t.previous > 0 && t.current > 0 && Math.abs(t.delta) < 3;
+const method = (t: any, comparison: any) =>
+  `<details class="change-method"><summary>怎麼算的</summary>
       <p>${comparison.anchoredToLatest ? "選「全部」時，從最後一筆紀錄往前算 30 天，再與前 30 天比較。" : "比較所選期間與前一段等長期間。"}同一頁每天只計一次，算出這個主題占所有分析頁面的比例。</p>
-      <p>前期（${date(comparison.previousFrom)} 至 ${date(comparison.previousTo - 1)}）${t.previous} / ${comparison.previousUnits}。本期（${date(comparison.from)} 至 ${date(comparison.to - 1)}）${t.current} / ${comparison.currentUnits}。占比變化 ${delta} 個百分點。</p>
+      <p>前期（${date(comparison.previousFrom)} 至 ${date(comparison.previousTo - 1)}）${t.previous} / ${comparison.previousUnits}。本期（${date(comparison.from)} 至 ${date(comparison.to - 1)}）${t.current} / ${comparison.currentUnits}。占比變化 ${t.delta > 0 ? "+" : ""}${t.delta} 個百分點。</p>
       <p>只列出兩期合計至少 3 筆，而且占比相差至少 1 個百分點或只在其中一期出現的主題。</p>
-    </details>${evidence(t.id)}`;
+    </details>`;
+function changeText(t: any, comparison: any) {
+  const name = esc(t.label);
+  const title = minor(t)
+    ? `${name} 略${t.delta > 0 ? "增" : "減"}`
+    : `${t.previous === 0 ? "最近開始看" : t.current === 0 ? "最近沒再看" : t.delta > 0 ? "最近更常看" : "最近較少看"} ${name}`;
+  return `<h3>${title}</h3><p>占這一期看過內容的 ${share(t.current, comparison.currentUnits)}，前一期是 ${share(t.previous, comparison.previousUnits)}。</p>`;
+}
+function changeCard(t: any, comparison: any) {
+  const text = minor(t)
+    ? `<h3>關注的主題變化不大</h3><p>差最多的是 ${esc(t.label)}，從 ${share(t.previous, comparison.previousUnits)} 到 ${share(t.current, comparison.currentUnits)}。</p>`
+    : changeText(t, comparison);
+  return `${text}${method(t, comparison)}${evidence(t.id)}`;
 }
 export function personalInsights(api: Api) {
   let query = "",
@@ -50,6 +60,8 @@ export function personalInsights(api: Api) {
     changes: "changes",
     pairs: "intersections",
     long: "longterm",
+    // Counted from the report, so it has no pages or search of its own.
+    sites: "",
   };
   let section = sessionStorage.getItem("myzilla-insight-section") ?? "map";
   if (!Object.hasOwn(sections, section)) section = "map";
@@ -73,24 +85,27 @@ export function personalInsights(api: Api) {
     const topic = d.highlights.topic;
     const change = d.highlights.change;
     const long = d.highlights.long;
-    overview.innerHTML = `<div class="section-heading"><div><h2>你的瀏覽線索</h2></div><a href="#insights" data-view="insights">展開五個面向 →</a></div><div class="personal-cards list">
+    overview.innerHTML = `<div class="section-heading"><div><h2>你的瀏覽線索</h2></div><a href="#insights" data-view="insights">全部洞察 →</a></div><div class="personal-cards list">
   <article><small>持續關注</small><h3>${topic ? esc(topic.label) : "還需要更多線索"}</h3><p>${topic ? `${topic.days} 個活躍日 · ${topic.pages} 個不同頁面 · ${topic.months} 個月` : "不同日期的相關頁面累積後，會在這裡出現。"}</p>${topic ? evidence(topic.id) : ""}</article>
   <article><small>相較前一期</small>${change ? changeCard(change, d.comparison) : `<h3>${d.comparison.comparable ? "關注的主題變化不大" : "還無法比較"}</h3><p>${d.comparison.comparable ? "兩期的主題占比變化都未達顯示門檻。" : "兩段期間都要有可分析的紀錄，才能看出變化。"}</p>`}</article>
   <article><small>${long?.dormant ? "值得找回" : "長期回訪"}</small>${long ? pageRow(long) : "<h3>跨月線索還在累積</h3>"}<p>${long ? `${long.months} 個月、${long.days} 天曾回來，最後一次${dayLabel(long.last)}。` : "在不同月份反覆查閱的內容會出現在這裡。"}</p></article></div>`;
     const tiles = d.topics
       .map(
         (t: any) =>
-          `<article class="topic-card"><div class="topic-info"><div class="topic-head"><h3>${esc(t.label)}</h3><span>${t.mode === "work" ? "工作需要 · " : ""}${t.kind === "rule" ? "依網站分類" : "依標題用詞"}</span></div><p>${t.days} 天 · ${t.months} 個月 · ${t.pages} 頁 · ${t.sites} 站</p><meter min="0" max="${d.topics[0]?.score || 1}" value="${t.score}" aria-label="${esc(t.label)}的持續出現程度"></meter></div>
-          <div class="topic-actions">${evidence(t.id)}<details><summary aria-label="調整「${esc(t.label)}」這個主題">調整這個主題</summary><form data-topic="${esc(t.id)}"><label>主題名稱<input name="label" maxlength="80" value="${esc(t.label)}"></label><label>這對我的意義<select name="mode"><option value="interest" ${t.mode === "interest" ? "selected" : ""}>關注的內容</option><option value="work" ${t.mode === "work" ? "selected" : ""}>只是工作需要</option><option value="exclude">分類不準／不重要，排除</option></select></label><button>儲存調整</button></form></details>${location.protocol.startsWith("http") ? topicLink(t.id, t.label, query) : ""}</div></article>`,
+          `<article class="topic-card"><details class="insight-evidence topic" data-evidence="${esc(t.id)}"><summary><span class="topic-text"><h3>${esc(t.label)}</h3><span class="topic-facts">${t.mode === "work" ? "工作需要 · " : ""}看過 ${t.days} 天，共 ${t.pages} 個頁面${dayLabel(t.last) === "今天" ? "" : `，最近一次${dayLabel(t.last)}`}</span></span></summary><div></div>
+            <p class="note">出現在 ${t.months} 個月份、${t.sites} 個網站，${t.kind === "rule" ? "依網站" : "依標題用詞"}歸成同一個主題。</p>
+            <details class="topic-adjust"><summary>調整這個主題</summary><form data-topic="${esc(t.id)}"><label>主題名稱<input name="label" maxlength="80" value="${esc(t.label)}"></label><label>這對我的意義<select name="mode"><option value="interest" ${t.mode === "interest" ? "selected" : ""}>關注的內容</option><option value="work" ${t.mode === "work" ? "selected" : ""}>只是工作需要</option><option value="exclude">分類不準／不重要，排除</option></select></label><button>儲存調整</button></form></details></details>${location.protocol.startsWith("http") ? topicLink(t.id, t.label, query) : ""}</article>`,
       )
       .join("");
-    const pages = d.counts[sections[section]];
-    root.innerHTML = `<div class="insight-tools"><nav class="insight-jumps" aria-label="五個洞察面向">${[
+    const pages = d.counts[sections[section]] ?? 0;
+    const sites = section === "sites";
+    root.innerHTML = `<div class="insight-tools"><nav class="insight-jumps" aria-label="洞察面向">${[
     ["map", "興趣地圖"],
     ["paths", "探索路徑"],
     ["changes", "近期變化"],
     ["pairs", "興趣交集"],
     ["long", "長期線索"],
+    ["sites", "網站統計"],
   ]
     .map(
       ([id, label]) =>
@@ -99,20 +114,23 @@ export function personalInsights(api: Api) {
     .join("")}</nav>
     <button type="button" data-search-toggle aria-expanded="${searchOpen}" aria-controls="insight-search" aria-label="${searchLabel()}">${icon("search")}</button>
     <form id="insight-search" data-insight-search><label><span class="sr-only">搜尋主題或頁面</span><input name="search" type="search" maxlength="200" value="${esc(search)}" placeholder="搜尋主題或頁面"></label><button>搜尋洞察</button><button type="button" data-insight-clear ${search ? "" : 'class="close-search"'}>${search ? "清除搜尋" : "取消"}</button></form></div><p id="insight-message" role="status"></p>
-  <section id="insight-map"><h2>我的興趣地圖 <small>${d.counts.topics} 個主題</small></h2><p class="topic-definition">主題是從標題或網址找出的相關內容，至少跨兩天、兩個頁面。</p><div class="topic-grid list">${tiles || empty("此期間尚無跨兩天、至少兩個頁面的主題線索。")}</div></section>
+  <section id="insight-map"><h2>我的興趣地圖 <small>${d.counts.topics} 個主題</small></h2><p class="topic-definition">至少跨兩天、兩個頁面的相關內容。點主題看是哪些頁面。</p><div class="topic-grid list">${tiles || empty("此期間尚無跨兩天、至少兩個頁面的主題線索。")}</div></section>
   <section id="insight-paths"><h2>我的探索路徑</h2><p>共 ${d.counts.paths} 段，依造訪時間排列。每段顯示前 5 頁，展開依據可看全部。</p><div class="list">${d.paths.map((p: any) => `<article class="insight-block"><h3>${esc(p.topic)}</h3><p>${dayLabel(p.start)} ${clockTime(p.start)}–${dayLabel(p.end) === dayLabel(p.start) ? "" : dayLabel(p.end) + " "}${clockTime(p.end)} · ${p.total} 個不同頁面 · ${esc(p.source.browser)} · ${esc(p.source.profile)} · ${esc(p.source.device)}</p><ol class="page-rows">${p.steps.map((s: any) => `<li>${pageRow(s, "", `<time>${clockTime(s.at)}</time>`)}</li>`).join("")}</ol>${evidence(p.id)}</article>`).join("") || empty("目前沒有符合條件的探索片段，可切換期間再試。")}</div></section>
   <section id="insight-changes"><h2>最近的我有什麼不同</h2><p>比較 ${date(d.comparison.from)} 至 ${date(d.comparison.to - 1)}，和前一期 ${date(d.comparison.previousFrom)} 至 ${date(d.comparison.previousTo - 1)}。</p><details class="comparison"><summary>哪些變化會列出？</summary>
     <p>${d.comparison.anchoredToLatest ? "以最後一筆紀錄為準，往前算 30 天。" : ""}同一頁每天只計一次。主題在兩期合計至少 3 筆，且占比相差至少 1 個百分點或只在其中一期出現，才會列出。</p></details>
-    ${d.comparison.comparable ? `<div class="personal-cards list">${d.changes.map((t: any) => `<article>${changeCard(t, d.comparison)}</article>`).join("") || empty("兩期的主題占比變化都未達顯示門檻。")}</div>` : empty("其中一期沒有內容紀錄，暫不判定升溫或淡出。")}</section>
-  <section id="insight-pairs"><h2>我的興趣交集</h2><p>共 ${d.counts.intersections} 組主題，曾在至少兩個頁面一起出現，橫跨至少兩天。</p><div class="personal-cards list">${d.intersections.map((p: any) => `<article><h3>${esc(p.a)} × ${esc(p.b)}</h3><p>${p.pages} 個共同頁面 · ${p.days} 天</p>${evidence(p.id)}</article>`).join("") || empty("目前沒有足夠的跨主題共同頁面。")}</div></section>
+    ${d.comparison.comparable ? `${d.changes.length && d.changes.every(minor) ? "<p>這一期和前一期差不多，只有小幅增減。</p>" : ""}<div class="list">${d.changes.map((t: any) => `<article class="fact-row"><div>${changeText(t, d.comparison)}</div>${method(t, d.comparison)}${evidence(t.id)}</article>`).join("") || empty("兩期的主題占比變化都未達顯示門檻。")}</div>` : empty("其中一期沒有內容紀錄，暫不判定升溫或淡出。")}</section>
+  <section id="insight-pairs"><h2>我的興趣交集</h2><p>共 ${d.counts.intersections} 組主題，曾在至少兩個頁面一起出現，橫跨至少兩天。</p><div class="list">${d.intersections.map((p: any) => `<article class="fact-row"><div><h3>${esc(p.a)} × ${esc(p.b)}</h3><p>${p.pages} 個共同頁面，出現在 ${p.days} 天</p></div>${evidence(p.id)}</article>`).join("") || empty("目前沒有足夠的跨主題共同頁面。")}</div></section>
   <section id="insight-long"><h2>我的長期線索</h2><p>至少跨兩個月份、三天回訪的同一內容。至少 30 天未回訪會標為「值得找回」，以資料最後一筆為基準。共 ${d.counts.longterm} 頁。</p><div class="list">${d.longterm.map((p: any) => `<article class="insight-long">${pageRow(p, `${p.dormant ? '<b class="dormant">值得找回</b> · ' : ""}${p.months} 個月、${p.days} 天，最後一次${dayLabel(p.last)}`)}</article>`).join("") || empty("此期間尚無跨月反覆回訪的頁面，可切換「全部」查看長期紀錄。")}</div></section>
-  ${pages > limit ? `<div class="insight-pages">${offset > 0 ? "<button data-insight-prev>上一頁洞察</button>" : ""}<p>${offset + 1}–${Math.min(offset + limit, pages)} / ${pages} 項</p>${pages > offset + limit ? "<button data-insight-next>下一頁洞察</button>" : ""}</div>` : ""}<div class="insight-notes"><details><summary>我的主題調整（${d.feedback.length}）</summary>${d.feedback.map((f: any) => `<p>${esc(f.label || f.topic)} · ${f.mode === "exclude" ? "已排除" : f.mode === "work" ? "工作需要" : "自訂名稱"} <button data-reset-topic="${esc(f.topic)}">恢復自動判斷</button></p>`).join("") || "<p>尚無調整。</p>"}</details><details class="insight-method"><summary>分析依據與範圍</summary><p>從 ${d.pages.toLocaleString()} 個頁面整理。${d.selected.toLocaleString()} 筆造訪，${d.eligible.toLocaleString()} 筆參與分析；主題涵蓋 ${d.matchedPages.toLocaleString()} 個頁面。${d.utility.toLocaleString()} 筆工具／空白頁與 ${d.nonWeb.toLocaleString()} 筆非網頁紀錄未參與分析，歷史完整保留。依標題與網址判斷，可能分類不準，可逐項修正；同一頁每天只計一次，月份依 ${esc(d.zone)}。主題可重疊，統計不代表實際閱讀時間或人格。</p><p>探索路徑只串起同一裝置、瀏覽器和設定檔中，相隔不超過 30 分鐘的造訪。每段至少有 3 個不同頁面，其中至少 2 頁有共同主題。你可能同時開了多個分頁，未必是依序點開。<a href="/help.html#insights">如何解讀？</a></p></details></div>`;
+  ${pages > limit ? `<div class="insight-pages">${offset > 0 ? "<button data-insight-prev>上一頁洞察</button>" : ""}<p>${offset + 1}–${Math.min(offset + limit, pages)} / ${pages} 項</p>${pages > offset + limit ? "<button data-insight-next>下一頁洞察</button>" : ""}</div>` : ""}<div class="insight-notes" ${sites ? "hidden" : ""}><details><summary>我的主題調整（${d.feedback.length}）</summary>${d.feedback.map((f: any) => `<p>${esc(f.label || f.topic)} · ${f.mode === "exclude" ? "已排除" : f.mode === "work" ? "工作需要" : "自訂名稱"} <button data-reset-topic="${esc(f.topic)}">恢復自動判斷</button></p>`).join("") || "<p>尚無調整。</p>"}</details><details class="insight-method"><summary>分析依據與範圍</summary><p>從 ${d.pages.toLocaleString()} 個頁面整理。${d.selected.toLocaleString()} 筆造訪，${d.eligible.toLocaleString()} 筆參與分析；主題涵蓋 ${d.matchedPages.toLocaleString()} 個頁面。${d.utility.toLocaleString()} 筆工具／空白頁與 ${d.nonWeb.toLocaleString()} 筆非網頁紀錄未參與分析，歷史完整保留。依標題與網址判斷，可能分類不準，可逐項修正；同一頁每天只計一次，月份依 ${esc(d.zone)}。主題可重疊，統計不代表實際閱讀時間或人格。</p><p>探索路徑只串起同一裝置、瀏覽器和設定檔中，相隔不超過 30 分鐘的造訪。每段至少有 3 個不同頁面，其中至少 2 頁有共同主題。你可能同時開了多個分頁，未必是依序點開。<a href="/help.html#insights">如何解讀？</a></p></details></div>`;
+    root.querySelector<HTMLElement>("[data-insight-search]")!.hidden = sites;
+    const toggle = root.querySelector<HTMLElement>("[data-search-toggle]");
+    if (toggle) toggle.hidden = sites;
     for (const id of Object.keys(sections)) {
       const el = document.getElementById("insight-" + id)!;
       el.hidden = id !== section;
     }
     for (const detail of document.querySelectorAll<HTMLDetailsElement>(
-      "[data-evidence]",
+      "[data-evidence]:not(.topic)",
     )) {
       const title = detail.closest("article")?.querySelector("h3")?.textContent;
       detail
@@ -158,6 +176,8 @@ export function personalInsights(api: Api) {
         root.removeAttribute("aria-busy");
         const message = errorMessage(e);
         announce(message, true);
+        // The site numbers come from another request and may well be there.
+        if (!current) document.getElementById("insight-sites")!.hidden = false;
         if (!current)
           overview.innerHTML = root.innerHTML =
             empty(esc(message)) +
@@ -355,5 +375,13 @@ export function personalInsights(api: Api) {
     if ((e.target as HTMLElement).closest("[data-insight-retry]"))
       void load(lastFrom, lastTo).then(() => focusHeading(overview));
   });
-  return { load };
+  function show(id: string) {
+    if (!Object.hasOwn(sections, id)) return;
+    offsets[section] = offset;
+    section = id;
+    sessionStorage.setItem("myzilla-insight-section", section);
+    offset = offsets[section] ?? 0;
+    render();
+  }
+  return { load, show };
 }

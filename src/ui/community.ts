@@ -101,9 +101,9 @@ function render() {
     })}
     <main id="community-main" tabindex="-1" class="site-main community-main${signedIn ? "" : " login-main"}">
       <header class="page-head"><div><h1>${signedIn ? "帳號與朋友" : registering() ? "建立帳號" : "登入 MyZilla"}</h1>
-        <p>${signedIn ? "管理登入方式、同步金鑰、朋友與分享。原始瀏覽歷史只有自己看得到。" : registering() ? "用站主給你的一次性邀請碼，建立自己的空間。" : "登入後回到自己的入口與瀏覽回顧。"}</p>
+        <p>${signedIn ? "管理登入方式、同步金鑰、朋友與分享。原始瀏覽歷史只有自己看得到。" : registering() ? "用站主給你的一次性邀請碼，建立自己的空間。" : "登入後回到自己的入口與瀏覽紀錄。"}</p>
       </div></header>
-      <div class="account-output"><p id="community-message" role="status" aria-live="polite">${esc(output)}</p>${copyControl(output)}</div>
+      <div class="account-output">${copyControl(output) ? "<h2>請現在保存，完整內容只顯示這一次</h2>" : ""}<p id="community-message" role="status" aria-live="polite">${esc(output)}</p>${copyControl(output)}${copyControl(output) ? '<button data-action="saved">我已保存</button>' : ""}</div>
       <div id="account-error" role="alert"></div>
       ${signedIn ? loggedIn() : login()}
       ${siteFooter()}
@@ -170,9 +170,9 @@ function account() {
       <p>連結後可用 Google 登入，現有收藏與瀏覽紀錄都會保留。<a href="/help.html#login">登入說明</a></p></div>
       ${me.googleEmail ? `<p>已連結：${esc(me.googleEmail)}</p>` : '<button data-action="google-link">連結 Google 帳號</button>'}</section>` : ""}
     <section class="setting-row"><div><h2>瀏覽器同步金鑰</h2>
-      <p>擴充功能與原生匯入工具可用這把金鑰同步及讀取歷史，有效一年，無法管理朋友或分享。更換後舊金鑰立即失效。</p>
+      <p>擴充功能與原生匯入工具可用這把金鑰同步及讀取歷史，有效一年，無法管理朋友或分享。${me.deviceKey ? "目前有一把使用中，更換後舊金鑰立即失效。" : "目前沒有使用中的金鑰。"}</p>
       <p>原始擁有者金鑰仍有效，請勿轉交。朋友須使用自己的帳號與同步金鑰。</p></div>
-      <div class="actions"><button data-action="device-token">建立／更換同步金鑰</button><button data-action="revoke-device">撤銷同步金鑰</button></div>
+      <div class="actions"><button data-action="device-token">${me.deviceKey ? "更換同步金鑰" : "建立同步金鑰"}</button>${me.deviceKey ? '<button data-action="revoke-device">撤銷同步金鑰</button>' : ""}</div>
     </section>
     ${me.id === "owner" ? '<section class="setting-row"><div><h2>邀請加入本站</h2><p>一次性邀請碼有效七天。新帳號從空白私人空間開始。</p></div><button data-action="invite">產生邀請碼</button></section>' : ""}
     ${me.claimed ? `<details><summary>變更密碼</summary>
@@ -229,15 +229,14 @@ function friends() {
     <section><h2>朋友</h2>
       <form data-form="friend"><label>對方帳號<input name="handle" required placeholder="例如 sky" maxlength="32"></label><button class="primary">送出朋友邀請</button></form>
       ${people.length ? people.filter((f: any) => !incoming(f)).map(row).join("") : '<p class="note">還沒有朋友邀請。可請朋友提供帳號，或由擁有者邀請加入本站。</p>'}
-      <div class="actions"><a href="/?audience=friends#collections">探索朋友選集 →</a><a href="/#collections">我的與共同編輯選集 →</a></div>
+      <p><a href="/?audience=friends#collections">探索朋友分享的選集</a></p>
     </section></div>
     <section><h2>興趣配對</h2>
       <p>只比較已分類網站的類別比例。分數越高，分布越相近。100% 代表比例完全相同，兩人看過的網頁仍可能不同。</p>
       ${!data.matches.enabled ? '<p>尚未開啟比較。到<a href="#account">帳號設定</a>選擇是否開放。</p>' : data.matches.matches.length ? data.matches.matches.map((match: any) => `<article class="match">
         <h3>${esc(match.name)} · ${match.score === null ? "尚無足夠分類資料" : `${match.score}% 分布相似度`}</h3>
         <p>共同分類有${esc(match.shared.join("、") || " 0 項")}</p>
-        <details><summary>查看對方已開放的興趣摘要</summary>${categories(match.profile)}</details>
-        <a href="/?audience=friends&amp;owner=${encodeURIComponent(match.id)}#collections">看看對方挑選了什麼 →</a></article>`).join("") : "<p>接受朋友邀請，且雙方都開啟比較後，才會出現在這裡。</p>"}
+        <details><summary>查看對方已開放的興趣摘要</summary>${categories(match.profile)}</details></article>`).join("") : "<p>接受朋友邀請，且雙方都開啟比較後，才會出現在這裡。</p>"}
     </section>`;
 }
 function shares() {
@@ -291,7 +290,8 @@ async function run(
       el.scrollIntoView({ block: "nearest" });
     }
     if (firstLoad) {
-      root.querySelector(".community-section")?.remove();
+      // Tabs without a page behind them would only lead back here.
+      root.querySelectorAll(".community-section, .community-main .page-nav").forEach((el) => el.remove());
       el.innerHTML = `<h2>暫時讀不到帳號</h2><p>${esc(message)}</p><p class="note">帳號與朋友設定都沒有變動。</p><button class="primary">重新載入帳號</button>`;
       el.querySelector("button")!.onclick = () => {
         el.classList.remove("error-state");
@@ -360,6 +360,12 @@ root.addEventListener("click", (event) => {
     output = "";
     const action = button.dataset.action,
       id = encodeURIComponent(button.dataset.id ?? "");
+    if (action === "saved") {
+      output = "";
+      render();
+      focusHeading(root);
+      return;
+    }
     if (action === "google-link") {
       const { url } = await api("/api/community/google/link", "POST");
       location.assign(url);
@@ -372,10 +378,11 @@ root.addEventListener("click", (event) => {
       output = `一次性邀請碼（七天內有效）：${(await api("/api/community/invitations", "POST")).invitation}`;
     } else if (action === "device-token") {
       if (
+        data.me.deviceKey &&
         !(await confirmAction(
-          "建立或更換同步金鑰？",
+          "更換同步金鑰？",
           "原有同步金鑰會立即失效。更換後，請在每個瀏覽器設定檔更新金鑰，才會繼續同步。",
-          "建立新金鑰",
+          "更換金鑰",
           true,
         ))
       )

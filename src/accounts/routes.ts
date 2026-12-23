@@ -90,6 +90,14 @@ export function registerAccounts(app: Hono, registry: Registry) {
       ...registry.account(account.id),
       googleEmail: google?.email ?? null,
       claimed,
+      // Whether a sync key is active, so the page can offer the right action.
+      deviceKey: Boolean(
+        registry.db
+          .prepare(
+            "SELECT 1 FROM credentials WHERE account=? AND kind='device' AND expires>?",
+          )
+          .get(account.id, Date.now()),
+      ),
       credential: account.credential,
     });
   });

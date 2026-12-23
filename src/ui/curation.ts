@@ -28,7 +28,7 @@ export function rowActions(p: Pick) {
   return `<div class="row-actions">${captureButton(p, "整理這個連結", "整理")}<a class="button save-shortcut" title="加入我的網址" aria-label="加入我的網址" ${save}>${icon("bookmark")}<span>收藏</span></a></div><details class="more-menu row-menu"><summary aria-label="更多動作：${title}" title="更多動作">${icon("more")}</summary><div class="menu">${captureButton(p)}<a class="button" ${save}>${icon("bookmark")}<span>加入我的網址</span></a></div></details>`;
 }
 export function topicLink(id: string, label: string, range = "") {
-  return `<a class="button" href="/?topic=${encodeURIComponent(id)}&topicName=${encodeURIComponent(label)}${range ? "&" + range : ""}#inbox">挑選相關頁面 →</a>`;
+  return `<a class="button" href="/?topic=${encodeURIComponent(id)}&topicName=${encodeURIComponent(label)}${range ? "&" + range : ""}#inbox"><span>挑選<span class="wide">相關頁面</span> →</span></a>`;
 }
 // Every form dialog ends the same way: 取消 on the left, the action on the right.
 export const dialogActions = (primary: string) =>

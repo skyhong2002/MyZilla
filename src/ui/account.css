@@ -38,11 +38,14 @@
   gap: var(--s-3);
   padding: var(--s-4);
   margin-bottom: var(--s-4);
+  border: 2px solid var(--warm);
   border-radius: var(--r-m);
-  background: var(--accent-soft);
+  background: var(--warm-soft);
   scroll-margin: 6rem;
 }
+#community .account-output h2 { flex-basis: 100%; margin: 0; font-size: var(--fs-m); color: var(--warm); }
 .account-output:has([data-copy]) #community-message:not(:empty) {
+  background: none;
   flex: 1 1 16rem;
   min-width: 0;
   padding: 0;

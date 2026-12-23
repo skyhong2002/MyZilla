@@ -90,7 +90,7 @@ try {
     () => document.querySelector("#visits-stat")?.textContent === "225",
   );
   assert.equal(await page.locator("#insights-view").isVisible(), true);
-  await page.getByText("網站使用統計", { exact: true }).click();
+  await page.locator('[data-jump="sites"]').click();
   await page.locator("#insights-metric").selectOption("milliseconds");
   assert.match(
     await page.locator("#distribution").innerText(),
@@ -116,6 +116,20 @@ try {
     /historical needle/,
   );
   assert.match(page.url(), /q=historical/);
+  // A search lists pages; the individual visits are one switch away.
+  assert.equal(
+    await page.locator('[data-group="pages"]').getAttribute("aria-pressed"),
+    "true",
+  );
+  await page.locator('[data-group="visits"]').click();
+  await page.waitForFunction(
+    () => document.querySelectorAll(".history-day .visit").length === 1,
+  );
+  assert.match(page.url(), /group=visits/);
+  await page.locator('[data-group="pages"]').click();
+  await page.waitForFunction(
+    () => document.querySelectorAll(".page-entry").length === 1,
+  );
   await page.locator('.app-nav [data-view="overview"]').click();
   await page.goBack();
   await page.waitForFunction(

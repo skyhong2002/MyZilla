@@ -58,11 +58,11 @@ export function dwellPanel(api: Api) {
         ? duration(d.totalMilliseconds)
         : "無可估算區間";
       document.getElementById("estimated-label")!.textContent =
-        "歷史推估停留";
-      summary.innerHTML = `<span>歷史推估停留</span><strong>${d.intervals ? duration(d.totalMilliseconds) : "無可估算區間"}</strong><p>由 ${d.intervals.toLocaleString()} 段相鄰造訪估算，涵蓋 ${d.totalPages.toLocaleString()} 個網址。</p>`;
-      root.innerHTML = `<div class="section-heading"><div><h2>各連結的推估停留</h2><p>這是兩次造訪之間的時間，不代表實際閱讀時間。<a href="/help.html#time">如何計算？</a></p></div>
+        "推估停留時間";
+      summary.innerHTML = `<span>推估停留時間</span><strong>${d.intervals ? duration(d.totalMilliseconds) : "無可估算區間"}</strong><p>由 ${d.intervals.toLocaleString()} 段相鄰造訪估算，涵蓋 ${d.totalPages.toLocaleString()} 個網址。</p>`;
+      root.innerHTML = `<div class="section-heading"><div><h2>各連結的推估停留</h2><p>這是兩次造訪之間的時間，不代表實際閱讀時間。</p></div>
         <label>只計入相鄰造訪間隔<select id="dwell-threshold"><option value="60" ${threshold === 60 ? "selected" : ""}>小於 1 分鐘</option><option value="180" ${threshold === 180 ? "selected" : ""}>小於 3 分鐘</option></select></label></div>
-        <details><summary>計算方式與限制</summary><p class="note">同一裝置、瀏覽器與設定檔內，把到下一筆造訪前的時間歸給前一頁。超過門檻、剛好等於門檻或沒有下一筆都不補時間。這是活動間隔推估，多分頁及閒置可能造成誤差；與擴充功能的前景時間分開計算，不相加。跨設定檔的區間可能重疊，總數並非不重複的使用時長。</p></details>
+        <details><summary>怎麼算的</summary><p class="note">同一裝置、瀏覽器與設定檔內，把到下一筆造訪前的時間歸給前一頁。超過門檻、剛好等於門檻或沒有下一筆都不補時間。這是活動間隔推估，多分頁及閒置可能造成誤差；與擴充功能的前景時間分開計算，不相加。跨設定檔的區間可能重疊，總數並非不重複的使用時長。<a href="/help.html#time">看例子</a></p></details>
         <form id="dwell-search"><label><span class="sr-only">搜尋標題或網址</span><input name="q" type="search" maxlength="2000" placeholder="搜尋標題或網址" value="${esc(query)}"></label><button>搜尋連結</button>${query ? '<button type="button" data-dwell-clear>清除搜尋</button>' : ""}</form>
         ${d.pages.length ? `<p class="note">${d.matchedPages.toLocaleString()} 個連結，依推估時間排序</p>
         <div class="table-scroll"><table class="dwell-table">

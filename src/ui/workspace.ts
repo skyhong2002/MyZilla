@@ -8,7 +8,7 @@ import {
 } from "./format";
 import { favicon } from "./favicons";
 import { icon } from "./icons";
-import { startGuide } from "./rows";
+import { address, startGuide } from "./rows";
 import { webUrl } from "../shared/model";
 import { engines } from "../portal/model";
 import {
@@ -65,6 +65,21 @@ const card = (v: any) =>
 // The same collection as one line, for the home page.
 const collectionRow = (v: any) =>
   `<a class="mini-row" href="${href("collections", { collection: v.id })}"><strong>${esc(v.title)}</strong><small>${v.count} 個連結 · ${esc(audienceLabel(v)[1])}</small></a>`;
+// Date and search need no data, so they are ready before anything has loaded.
+const homeTop = () =>
+  `<div class="home-top"><h1>今天<small>${esc(new Date().toLocaleDateString("zh-TW", { month: "long", day: "numeric", weekday: "long" }))}</small></h1><form class="home-search" data-workspace-form="home-search"><label><span class="sr-only">搜尋關鍵字</span><input name="q" type="search" required maxlength="2000" placeholder="找一篇看過的文章，或開始新的搜尋"></label><label class="search-destination"><span class="sr-only">搜尋範圍</span><select name="where"><option value="history">我的瀏覽紀錄</option><optgroup label="搜尋網站">${Object.entries(engines)
+      .map(
+        ([id, value]) => `<option value="${id}">${esc(value.label)}</option>`,
+      )
+      .join(
+        "",
+      )}</optgroup></select></label><button class="primary">${icon("search")}<span>搜尋</span></button></form></div>`;
+// Home while it loads: the real search, then blocks where the sections will be.
+export function homeLoading() {
+  const block = (title: string, rows: number, extra = "") =>
+    `<section class="home-section"><div class="heading"><h2>${title}</h2></div><div class="skeleton ${extra}">${'<div><i></i><span><b></b><b></b></span></div>'.repeat(rows)}</div></section>`;
+  return `<div class="daily-home">${homeTop()}<p class="sr-only" role="status">正在讀取內容</p><div class="home-columns" aria-hidden="true"><div class="home-main">${block("常用收藏", 8, "tiles")}${block("接著上次看", 6)}</div><div class="home-digest"><div class="skeleton plain">${"<div><span><b></b><b></b></span></div>".repeat(3)}</div></div><div class="home-aside">${block("待整理", 3)}</div></div></div>`;
+}
 export async function hydrateHome(api: Api, valid: () => boolean) {
   const target = document.querySelector<HTMLElement>("[data-home-insights]");
   if (!target) return;
@@ -218,13 +233,7 @@ export function workspace(kind: string, data: any) {
     const friends = data.friends?.items.length
       ? `<div class="mini-list">${data.friends.items.slice(0, 3).map(collectionRow).join("")}</div>`
       : '<p class="note">朋友主動分享的選集會出現在這裡。<a href="/community.html#friends">找朋友一起整理</a></p>';
-    return `<div data-workspace class="daily-home"><div class="home-top"><h1>今天<small>${esc(new Date().toLocaleDateString("zh-TW", { month: "long", day: "numeric", weekday: "long" }))}</small></h1><form class="home-search" data-workspace-form="home-search"><label><span class="sr-only">搜尋關鍵字</span><input name="q" type="search" required maxlength="2000" placeholder="找一篇看過的文章，或開始新的搜尋"></label><label class="search-destination"><span class="sr-only">搜尋範圍</span><select name="where"><option value="history">我的瀏覽紀錄</option><optgroup label="搜尋網站">${Object.entries(engines)
-      .map(
-        ([id, value]) => `<option value="${id}">${esc(value.label)}</option>`,
-      )
-      .join(
-        "",
-      )}</optgroup></select></label><button class="primary">${icon("search")}<span>搜尋</span></button></form></div>
+    return `<div data-workspace class="daily-home">${homeTop()}
     ${data.failed ? `<p role="alert">部分內容尚未讀取。${action("retry", "重試")}</p>` : ""}
     ${blank ? startGuide() : `<div class="home-columns"><div class="home-main">${section("常用收藏", '<a href="/#bookmark">管理</a>', shortcuts)}${section("接著上次看", '<a href="/dashboard.html#history">全部歷史</a>', resume + groupedHistory)}${section("持續關注的線索", '<a href="/dashboard.html#insights">全部洞察</a>', '<div data-home-insights aria-label="關注線索"><p class="note">正在整理關注線索，可以先使用上方的入口。</p></div>')}</div>
     ${homeDigest(data.digest)}<div class="home-aside">${section(`待整理${data.inbox?.total ? ` <small>${data.inbox.total}</small>` : ""}`, '<a href="/#inbox">全部</a>', inbox + `<div class="home-more">${action("paste", "加入連結")}</div>`)}${section("繼續整理", '<a href="/#collections">所有選集</a>', own)}${section("朋友正在分享", '<a href="/?audience=friends#collections">探索</a>', friends)}</div></div>`}
@@ -240,7 +249,7 @@ export function workspace(kind: string, data: any) {
           ? action("keep", "先保留", v.id) + action("dismiss", "略過", v.id)
           : action("restore", "回到待整理", v.id);
     const row = (v: any, i: number) =>
-      `<article class="workspace-item inbox-item"><label class="check"><input type="checkbox" data-pick="${i}"><span class="sr-only">選取 ${esc(v.title)}</span></label>${favicon(v.url)}<div class="item-body"><h2><a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" data-favicon-checked="true">${esc(pageLabel(v).title)}</a></h2>${pageLabel(v).detail ? `<p class="page-clue">${esc(pageLabel(v).detail)}</p>` : ""}<p class="item-url" title="${esc(displayUrl(v.url))}">${esc(shortUrl(v.url))} · ${data.evidence ? `${v.days ?? 1} 個日期，最近 ${dayLabel(v.last ?? v.at ?? Date.now())}` : dayLabel(v.created)}</p>${v.note ? `<p class="notes">${esc(v.note)}</p>` : ""}</div><div class="actions">${captureButton(v, "放進選集")}${later(v)}</div><details class="more-menu row-menu"><summary aria-label="更多動作：${esc(v.title)}" title="更多動作">${icon("more")}</summary><div class="menu">${captureButton(v, "放進選集")}${later(v)}</div></details></article>`;
+      `<article class="workspace-item inbox-item"><label class="check"><input type="checkbox" data-pick="${i}"><span class="sr-only">選取 ${esc(v.title)}</span></label>${favicon(v.url)}<div class="item-body"><h2><a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" data-favicon-checked="true">${esc(pageLabel(v).title)}</a></h2>${pageLabel(v).detail ? `<p class="page-clue">${esc(pageLabel(v).detail)}</p>` : ""}<p class="item-url" title="${esc(displayUrl(v.url))}">${data.evidence ? `看過 ${v.days ?? 1} 天，最近一次${dayLabel(v.last ?? v.at ?? Date.now())}` : `${dayLabel(v.created)}加入`} · ${address(v.url)}</p>${v.note ? `<p class="notes">${esc(v.note)}</p>` : ""}</div><div class="actions">${captureButton(v, "放進選集")}${later(v)}</div><details class="more-menu row-menu"><summary aria-label="更多動作：${esc(v.title)}" title="更多動作">${icon("more")}</summary><div class="menu">${captureButton(v, "放進選集")}${later(v)}</div></details></article>`;
     const blank = data.evidence
       ? '<div class="empty"><p>這個主題在目前期間沒有頁面。</p><a class="button" href="/dashboard.html#insights">回到洞察</a></div>'
       : q()
@@ -265,7 +274,7 @@ export function workspace(kind: string, data: any) {
                 `<a href="${href("inbox", { status: id })}" ${id === status ? 'aria-current="page"' : ""}>${label}</a>`,
             )
             .join("")}</nav>${search("標題、網址或筆記")}</div>`
-    }${data.items.length ? `<div class="list"><div class="selection-bar"><label class="check"><input type="checkbox" data-select-all>本頁全選</label><span data-selection-count>尚未選取</span>${action("collect-selected", "整理已選頁面")}</div>${data.items.map(row).join("")}</div>` : blank}${pager(data.offset, data.total, kind, p)}</div>`;
+    }${data.items.length ? `<div class="list"><div class="selection-bar"><label class="check"><input type="checkbox" data-select-all>本頁全選</label><span data-selection-count>尚未選取</span>${action("collect-selected", "整理已選頁面", "", "disabled")}</div>${data.items.map(row).join("")}</div>` : blank}${pager(data.offset, data.total, kind, p)}</div>`;
   }
   if (data.detail) {
     const d = data.detail,
@@ -348,9 +357,14 @@ export function installWorkspace(
       root
         .querySelectorAll<HTMLInputElement>("[data-pick]")
         .forEach((el) => (el.checked = target.checked));
+    const picked = root.querySelectorAll("[data-pick]:checked").length;
     const count = root.querySelector("[data-selection-count]");
     if (count)
-      count.textContent = `已選 ${root.querySelectorAll("[data-pick]:checked").length} 筆`;
+      count.textContent = picked ? `已選 ${picked} 筆` : "尚未選取";
+    const collect = root.querySelector<HTMLButtonElement>(
+      '[data-ws="collect-selected"]',
+    );
+    if (collect) collect.disabled = !picked;
   });
   root.addEventListener("submit", (e) => {
     const form = e.target as HTMLFormElement;

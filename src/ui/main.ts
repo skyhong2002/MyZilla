@@ -57,6 +57,8 @@ const duration = (ms: number) => {
       : `${Math.floor(seconds / 3600)} 小時 ${Math.floor((seconds % 3600) / 60)} 分`;
 };
 type HistoryVisit = Visit & {
+  // Only on rows that stand for a page.
+  times?: number;
   source: { browser: string; profile: string; device: string };
 };
 type Report = { sites: SiteSummary[]; visitCount: number };
@@ -66,6 +68,8 @@ let report: Report | undefined;
 let visits: HistoryVisit[] = [];
 let recent: HistoryVisit[] = [];
 let totalMatches = 0;
+let visitTotal = 0;
+let grouped = false;
 let token = extension ? "" : (sessionStorage.getItem("myzilla-token") ?? "");
 let authenticated = !!token;
 let busy = false;
@@ -107,7 +111,7 @@ ${siteHeader({ page: "dashboard", active: state.view, extension, login: false, s
   <div class="connection">
     <div class="section-heading"><h2 id="connection-title">連接你的瀏覽空間</h2><span id="connection-state" class="status-chip">尚未連線</span></div>
     <p id="connection-copy">完整網址、標題、造訪時間與估計前景時間會同步到你指定的伺服器。</p>
-    ${extension ? "" : '<a class="access-help primary button" href="/community.html">使用帳號登入</a><button id="switch-key" type="button" hidden>使用其他存取金鑰</button><details id="key-choice"><summary>使用既有存取金鑰</summary>'}
+    ${extension ? "" : '<div class="access-help"><form id="account-login" data-form="login"><label>帳號<input name="handle" required autocomplete="username" autocapitalize="none" spellcheck="false"></label><label>密碼<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="current-password"></label><button class="primary">登入</button></form><a class="button google-login" id="google-login" href="/auth/google/start" hidden>使用 Google 帳號登入</a><p class="note">收到邀請碼？<a href="/community.html?view=register">建立帳號</a></p></div><button id="switch-key" type="button" hidden>使用其他存取金鑰</button><details id="key-choice"><summary>使用既有存取金鑰</summary>'}
     ${extension ? '<details id="connection-settings" open><summary>連線設定</summary>' : ""}
     <form id="connect-form">
       ${extension ? '<label class="server-field">伺服器網址<input id="server" type="url" value="https://myzilla.observe.tw" required></label><label>瀏覽器<input id="browser-name" required placeholder="Brave / Zen / Chrome / Arc / Dia"></label><label>設定檔<input id="profile-name" required placeholder="Default / 工作 / 個人"></label><label>裝置<input id="device-name" required placeholder="Sky Mac"></label>' : ""}
@@ -118,7 +122,7 @@ ${siteHeader({ page: "dashboard", active: state.view, extension, login: false, s
   </div>
   ${extension ? "" : `<div id="digest-settings" hidden>
     <h2>AI 週回顧</h2><p id="digest-status" role="status">正在讀取週回顧…</p>
-    <p>啟用後，伺服器只會把擁有者帳號的頁面標題與網址送到外部 AI 服務，不含頁面內文。擁有者可在伺服器排程中開啟或關閉。<a href="/help.html#insights">瞭解週回顧</a></p>
+    <p>這是唯一會把瀏覽資料交給外部 AI 的功能：每天把你近 7 天的頁面標題與網址送去整理，不含頁面內文，也不處理其他人的帳號。要停用，請由架設伺服器的人關閉每日排程。<a href="/help.html#insights">瞭解週回顧</a></p>
   </div>`}
   <div id="capture-controls" class="control-row" ${extension ? "" : "hidden"}>
     <div><h2>記錄與同步</h2><p id="capture-status" role="status">正在讀取狀態…</p><p id="sync-status" role="status"></p>
@@ -147,23 +151,29 @@ ${siteHeader({ page: "dashboard", active: state.view, extension, login: false, s
     <article><strong id="visits-stat">—</strong><span>造訪次數</span></article>
     <article><strong id="sites-stat">—</strong><span>網站與來源</span></article>
     <article><strong id="time-stat">—</strong><span>估計前景時間</span></article>
-    <article><a href="#recap" data-view="recap" title="查看各連結與估算門檻"><strong id="estimated-stat" data-loading>—</strong><span><span id="estimated-label">歷史推估停留</span> →</span></a></article>
+    <article><a href="#recap" data-view="recap" title="查看各連結與估算門檻"><strong id="estimated-stat" data-loading>—</strong><span><span id="estimated-label">推估停留時間</span> →</span></a></article>
   </div>
   <div id="digest-placeholder" aria-hidden="true"></div>
   <a id="digest-link" href="#ai-digest" hidden><span></span><b>看本週回顧 →</b></a>
-  <details class="time-note"><summary>兩種時間怎麼算？</summary><p class="note">前景時間由擴充功能記錄，歷史停留依相鄰造訪推估。兩者分開計算，都不代表實際閱讀時間。</p></details>
+  <details class="time-note"><summary>前景時間和停留時間差在哪？</summary><p class="note">前景時間由擴充功能記錄，只算分頁真的在最前面的時候。停留時間沒有擴充功能也能算，是從兩次造訪的間隔推估。兩者分開計算，都不代表實際閱讀時間。</p></details>
   <div class="overview-columns">
     <section><div class="section-heading"><h2>經常造訪的網站</h2><div class="sort-control"><label for="metric" class="sr-only">排序依據</label><select id="metric"><option value="visits">造訪次數</option><option value="milliseconds">前景時間</option></select></div></div>
-      <div id="ranking" class="ranking list"></div><a class="text-link" href="#insights" data-view="insights">查看洞察與網站統計 →</a></section>
+      <div id="ranking" class="ranking list"></div><a class="text-link" href="#insights" data-view="insights" data-facet="sites">所有網站 →</a></section>
     <section class="recent-section"><div class="section-heading"><h2>最近看過的頁面</h2><a href="#history" data-view="history">全部歷史 →</a></div><p class="source-note" id="recent-source"></p><div id="recent-list" class="list"></div></section>
   </div>
   <section id="ai-digest" tabindex="-1" aria-live="polite"></section><div id="personal-overview"></div>
 </section>
-<section id="insights-view" data-panel="insights" hidden><div id="personal-insights"></div><details><summary>網站使用統計</summary><div class="section-heading"><div><h2>你的注意力分布</h2><p>以造訪次數和估計前景時間，從兩個角度回顧瀏覽習慣。</p></div><select id="insights-metric" aria-label="洞察統計方式"><option value="visits">造訪次數</option><option value="milliseconds">前景時間</option></select></div><div class="insights-grid"><div id="distribution"></div><div id="insight-summary" class="insight-summary"></div></div><p class="method-note">前景時間估計瀏覽器有焦點、分頁啟用且電腦未閒置時的活動，並非實際閱讀時間。</p><div class="section-heading"><h2>所有網站</h2><span id="sites-count"></span></div><div class="table-scroll"><table class="sites-table"><thead><tr><th scope="col">網站</th><th scope="col">造訪次數</th><th scope="col">前景時間</th></tr></thead><tbody id="sites-list"></tbody></table></div><button id="more-sites" type="button" hidden>顯示更多網站</button></details></section>
+<section id="insights-view" data-panel="insights" hidden><div id="personal-insights"></div>
+<section id="insight-sites" hidden><div class="section-heading"><div><h2>網站統計</h2><p id="sites-count"></p></div><select id="insights-metric" aria-label="統計方式"><option value="visits">造訪次數</option><option value="milliseconds">前景時間</option></select></div>
+  <div class="insights-grid"><div id="distribution"></div>
+    <div class="table-scroll"><table class="sites-table"><thead><tr><th scope="col">網站</th><th scope="col">造訪次數</th><th scope="col">前景時間</th></tr></thead><tbody id="sites-list"></tbody></table></div></div>
+  <button id="more-sites" type="button" hidden>顯示更多網站</button>
+  <p class="method-note">前景時間估計瀏覽器有焦點、分頁啟用且電腦未閒置時的活動，並非實際閱讀時間。</p></section></section>
 <section id="history-view" data-panel="history" hidden>
   <div class="history-tools">
     <label class="search"><span class="sr-only">搜尋造訪紀錄</span>${icon("search")}<input id="search" type="search" maxlength="2000" placeholder="搜尋標題或網址" aria-label="搜尋造訪紀錄"></label>
     <button id="clear-search" type="button" hidden>清除搜尋</button>
+    <div class="history-mode" role="group" aria-label="歷史的排列方式"><button type="button" data-group="visits">每次造訪</button><button type="button" data-group="pages">依頁面</button></div>
     <div class="history-summary"><span id="history-count" role="status"></span> <span class="source-note" id="history-source"></span></div>
     <div class="pagination" id="history-top" hidden>
       <button type="button" data-page="-1">上一頁</button><span></span><button type="button" data-page="1">下一頁</button>
@@ -217,7 +227,7 @@ function applyNavigation(focus = false) {
   renderedURL = location.href;
   const settings = state.view === "settings";
   const signedOut = !authenticated && !extension;
-  const title = signedOut ? "登入查看瀏覽回顧" : viewLabels[authenticated ? state.view : "settings"];
+  const title = signedOut ? "登入查看瀏覽紀錄" : viewLabels[authenticated ? state.view : "settings"];
   $("page-title").textContent = title;
   $("settings").hidden = authenticated && !settings;
   $("setup-guide").hidden = !authenticated || !settings;
@@ -267,7 +277,7 @@ function applyNavigation(focus = false) {
     updateCaptureNote();
   } else {
     $("digest-settings").hidden = !authenticated || knownAccount !== "owner";
-    $("connection-title").textContent = authenticated ? "連線狀態" : "開啟你的私人回顧";
+    $("connection-title").textContent = authenticated ? "連線狀態" : "登入帳號";
     $("connection-copy").textContent = authenticated
       ? "這個分頁已登入，可直接查看同步紀錄。"
       : "登入只在這個分頁有效，已匯入的紀錄都會保留。";
@@ -475,10 +485,9 @@ function render() {
   const value = (n: number) =>
     state.metric === "visits" ? `${n.toLocaleString()} 次` : duration(n);
   if (!total) {
-    const empty = `<div class="empty"><h3>${state.metric === "visits" ? "還沒有造訪紀錄" : "尚無前景時間"}</h3><p>${state.metric === "visits" ? "切換日期，或從匯入與設定開始加入紀錄。" : "啟用記錄後才會累積前景時間；回顧頁另提供歷史停留推估。"}</p><a href="#settings" data-view="settings">前往匯入與設定 →</a></div>`;
+    const empty = `<div class="empty"><h3>${state.metric === "visits" ? "還沒有造訪紀錄" : "尚無前景時間"}</h3><p>${state.metric === "visits" ? "切換日期，或從匯入與設定開始加入紀錄。" : "啟用記錄後才會累積前景時間；停留時間頁另有依造訪間隔的推估。"}</p><a href="#settings" data-view="settings">前往匯入與設定 →</a></div>`;
     $("ranking").innerHTML = empty;
     $("distribution").innerHTML = empty;
-    $("insight-summary").textContent = "目前期間尚無足夠資料。";
   } else {
     $("ranking").innerHTML = active
       .slice(0, 8)
@@ -502,11 +511,9 @@ function render() {
       .join(",");
     $("distribution").innerHTML =
       `<div class="donut" role="img" aria-label="${state.metric === "visits" ? "造訪次數" : "前景時間"}分布" style="background:conic-gradient(${gradient})"><div><span>${state.metric === "visits" ? "總造訪" : "前景時間"}</span><strong>${value(total)}</strong></div></div><ul class="legend">${parts.map((s, i) => `<li><i style="background:${s.name === "其他網站" ? otherColor : colors[i]}"></i><span>${escape(s.name.replace(/^www\./, ""))}</span><b>${s.value / total < 0.01 ? "不到 1" : Math.round((s.value / total) * 100)}%</b></li>`).join("")}</ul>`;
-    $("insight-summary").innerHTML =
-      `<div class="eyebrow">${state.metric === "visits" ? "最常造訪" : "前景時間最長"}</div><h3>${escape(active[0].domain)}</h3><p>占這段期間${state.metric === "visits" ? "造訪次數" : "估計前景時間"}的 <strong>${Math.round((active[0][state.metric] / total) * 100)}%</strong>。</p><p>共 ${report.sites.length.toLocaleString()} 個網站與來源，${report.visitCount.toLocaleString()} 次造訪。</p>`;
   }
   $("sites-count").textContent =
-    `${report.sites.length.toLocaleString()} 個網站與來源`;
+    `共 ${report.sites.length.toLocaleString()} 個網站與來源，${report.visitCount.toLocaleString()} 次造訪。`;
   $("sites-list").innerHTML = sites
     .slice(0, siteLimit)
     .map(
@@ -556,7 +563,7 @@ function commonSource(rows: HistoryVisit[], note: HTMLElement) {
     ? ""
     : counts.size === 1
       ? `都來自 ${source}`
-      : `多數來自 ${source}，其餘另標`;
+      : `未標示來源的都來自 ${source}`;
   return { source, devices };
 }
 type CommonSource = ReturnType<typeof commonSource>;
@@ -573,7 +580,7 @@ function visitMarkup(v: HistoryVisit, className: string, common: CommonSource, p
       ? rowActions({ url: safe, title: (v.title || safe).slice(0, 500) })
       : "";
   return `<div class="visit-row">
-    <time datetime="${date.toISOString()}" title="${escape(date.toLocaleString("zh-TW", minuteFormat))}">${className === "recent-visit" ? `${date.getMonth()+1}/${date.getDate()}<br>` : ""}${clock.format(date)}</time>
+    <time datetime="${date.toISOString()}" title="${escape(date.toLocaleString("zh-TW", minuteFormat))}">${className.includes("recent-visit") ? `${date.getMonth()+1}/${date.getDate()}<br>` : ""}${clock.format(date)}</time>
     <${tag} class="${className}" ${safe ? `href="${escape(safe)}" target="_blank" rel="noopener noreferrer"` : ""}>
       ${(safe && favicon(safe)) || '<span class="site-icon" aria-hidden="true">—</span>'}
       <div class="visit-label"><strong title="${escape(label.title)}">${highlight(label.title, pattern)}</strong>
@@ -585,8 +592,7 @@ function visitMarkup(v: HistoryVisit, className: string, common: CommonSource, p
   </div>`;
 }
 function historyGroups(common: CommonSource) {
-  const q = state.query.trim();
-  const pattern = q ? new RegExp("(" + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "iu") : undefined;
+  const pattern = queryPattern();
   const groups = new Map<string, string[]>();
   for (const visit of visits) {
     const day = dayLabel(new Date(visit.visitedAt));
@@ -596,6 +602,57 @@ function historyGroups(common: CommonSource) {
   return [...groups].map(([day, rows]) =>
     `<section class="history-day"><h2>${day}</h2><div class="list">${rows.join("")}</div></section>`,
   ).join("");
+}
+// While searching, the same page visited fifty times is one result.
+const listing = () => state.group ?? (state.query.trim() ? "pages" : "visits");
+function queryPattern() {
+  const q = state.query.trim();
+  return q ? new RegExp("(" + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "iu") : undefined;
+}
+function pageList() {
+  const pattern = queryPattern();
+  return `<div class="list page-list">${visits
+    .map((v) => {
+      const row = visitMarkup(v, "visit recent-visit", { source: sourceText(v), devices: true }, pattern);
+      const times = v.times ?? 1;
+      const count =
+        times > 1
+          ? `<button type="button" class="times-toggle" aria-expanded="false" data-times="${escape(v.url)}">${times.toLocaleString()} 次</button>`
+          : '<span class="times-toggle">1 次</span>';
+      // The count sits between the page and what can be done with it.
+      const at = row.search(/<div class="row-actions">|<\/div>\s*$/);
+      return `<div class="page-entry">${row.slice(0, at)}${count}${row.slice(at)}<div class="visit-times" hidden></div></div>`;
+    })
+    .join("")}</div>`;
+}
+async function toggleTimes(button: HTMLButtonElement, all = false) {
+  const panel = button.closest(".page-entry")!.querySelector<HTMLElement>(".visit-times")!;
+  const open = all || button.getAttribute("aria-expanded") !== "true";
+  button.setAttribute("aria-expanded", String(open));
+  panel.hidden = !open;
+  if (!open || (panel.dataset.loaded && !all)) return;
+  if (!all) panel.textContent = "正在讀取造訪時間…";
+  try {
+    const { from, to } = bounds();
+    const data = await api(
+      `/api/visits?${new URLSearchParams({ from: String(from), to: String(to), url: button.dataset.times!, offset: "0", limit: all ? "500" : "12" })}`,
+    );
+    const rows = data.visits as HistoryVisit[];
+    panel.dataset.loaded = "1";
+    panel.innerHTML = `<ul>${rows
+      .map((v) => {
+        const at = new Date(v.visitedAt);
+        return `<li><time datetime="${at.toISOString()}">${dayLabel(at)} ${clock.format(at)}</time> <small>${escape(sourceText(v, false))}</small></li>`;
+      })
+      .join("")}</ul>${data.total > rows.length ? (all ? `<p>只列出最近 ${rows.length} 次，共 ${data.total.toLocaleString()} 次。</p>` : `<button type="button" data-all-times>列出全部 ${data.total.toLocaleString()} 次</button>`) : ""}`;
+    if (all) {
+      panel.tabIndex = -1;
+      panel.focus({ preventScroll: true });
+    }
+  } catch (error) {
+    panel.innerHTML = `<p role="alert">${escape(errorMessage(error))}</p>`;
+    button.setAttribute("aria-expanded", "false");
+  }
 }
 async function loadRecent(from: number, to: number) {
   const version = generation;
@@ -635,7 +692,7 @@ async function loadSources() {
   $("sources-list").innerHTML = rows.length
     ? rows.map((s) => `<div class="source-row">
         <div><strong>${escape(s.source.browser)} · ${escape(s.source.profile)}</strong><span>${escape(s.source.device)}</span></div>
-        <span>${s.visits.toLocaleString()} 筆造訪</span><span>${s.intervals.toLocaleString()} 段前景時間</span></div>`).join("") +
+        <span>${s.visits.toLocaleString()} 筆造訪</span><span>${s.intervals ? `${s.intervals.toLocaleString()} 段前景時間` : "尚無前景時間"}</span></div>`).join("") +
       `<div class="source-row"><strong>合計 ${rows.length} 個來源</strong><strong>${visits.toLocaleString()} 筆造訪</strong><strong>${intervals.toLocaleString()} 段前景時間</strong></div>`
     : '<p class="empty">尚無同步來源，完成一次匯入後會顯示在這裡。</p>';
 }
@@ -668,7 +725,7 @@ async function loadHistory() {
   updatePagination();
   try {
     const data = await api(
-      `/api/visits?${new URLSearchParams({ from: String(from), to: String(to), q: state.query, offset: String(state.offset), limit: "200" })}`,
+      `/api/visits?${new URLSearchParams({ from: String(from), to: String(to), q: state.query, offset: String(state.offset), limit: "200", ...(listing() === "pages" ? { group: "page" } : {}) })}`,
     );
     if (version !== searchGeneration) return;
     if (state.offset > 0 && state.offset >= data.total) {
@@ -679,6 +736,9 @@ async function loadHistory() {
     }
     visits = data.visits;
     totalMatches = data.total;
+    visitTotal = data.visitTotal ?? data.total;
+    // An older server ignores the request and lists every visit.
+    grouped = !!data.grouped;
     $("history-feedback").textContent = "";
     renderHistory();
   } catch (e) {
@@ -696,11 +756,16 @@ async function loadHistory() {
 }
 function renderHistory() {
   $("clear-search").hidden = !state.query;
-  $("history-count").innerHTML =
-    `共 ${escape(totalMatches.toLocaleString())} 筆<span>${state.query ? "符合的" : ""}造訪</span>`;
-  const common = commonSource(visits, $("history-source"));
+  $("history-count").textContent = grouped
+    ? `${totalMatches.toLocaleString()} 個頁面，共 ${visitTotal.toLocaleString()} 次造訪`
+    : `共 ${totalMatches.toLocaleString()} 次造訪`;
+  document.querySelectorAll<HTMLButtonElement>("[data-group]").forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.group === (grouped ? "pages" : "visits"))),
+  );
+  $("history-source").textContent = "";
+  const common = grouped ? null : commonSource(visits, $("history-source"));
   $("history-list").innerHTML = visits.length
-    ? historyGroups(common)
+    ? common ? historyGroups(common) : pageList()
     : `<div class="empty"><h2>${state.query ? "找不到符合的紀錄" : "這段期間還沒有紀錄"}</h2><p>${state.query ? "請改用其他關鍵字或清除搜尋。" : "請切換日期或從擴充功能同步。"}</p></div>`;
   $("page-info").textContent =
     totalMatches && visits.length
@@ -754,6 +819,18 @@ $("app").addEventListener("click", (event) => {
     event.preventDefault();
     navigate((link.dataset.view ?? link.dataset.tabView) as View);
     if (link.matches(".topbar-search") && authenticated) $("search").focus();
+    if (link.dataset.facet) personal.show(link.dataset.facet);
+  }
+  const times = target.closest<HTMLButtonElement>("button[data-times]");
+  if (times) void toggleTimes(times);
+  if (target.closest("[data-all-times]"))
+    void toggleTimes(target.closest(".page-entry")!.querySelector<HTMLButtonElement>("[data-times]")!, true);
+  const group = target.closest<HTMLButtonElement>("[data-group]");
+  if (group && group.dataset.group !== (grouped ? "pages" : "visits")) {
+    state.group = group.dataset.group as typeof state.group;
+    state.offset = 0;
+    writeNavigation();
+    void run(loadHistory, false);
   }
   if (target.closest("[data-history-retry]")) {
     $("search").focus();
@@ -816,6 +893,39 @@ $("connect-form").addEventListener("submit", (event) => {
     $("page-title").focus();
   });
 });
+// Signing in here saves a trip to the account page.
+$("account-login")?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = event.target as HTMLFormElement;
+  const input = Object.fromEntries(new FormData(form));
+  form.querySelector("[role=alert]")?.remove();
+  void run(async () => {
+    const response = await fetch("/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout(20000),
+    }).catch(() => null);
+    const result = await response?.json().catch(() => ({}));
+    if (!response?.ok) {
+      const error = document.createElement("p");
+      error.setAttribute("role", "alert");
+      error.textContent = result?.error ?? "目前無法登入，請檢查網路後重試。";
+      form.querySelector("button")!.before(error);
+      return;
+    }
+    token = result.token;
+    sessionStorage.setItem("myzilla-token", token);
+    form.reset();
+    await refresh();
+    $("page-title").focus();
+  });
+});
+if (!extension && !token)
+  void fetch("/auth/google/config")
+    .then((r) => r.json())
+    .then((config) => ($("google-login").hidden = !config.enabled))
+    .catch(() => undefined);
 $("switch-key")?.addEventListener("click", () => {
   switchingKey = true;
   applyNavigation();
@@ -912,7 +1022,7 @@ const restoreNavigation = async () => {
     void run(refresh, false);
   else {
     render();
-    if (searching || old.query !== state.query || old.offset !== state.offset)
+    if (searching || old.query !== state.query || old.offset !== state.offset || old.group !== state.group)
       void loadHistory().catch((error) => message(errorMessage(error), true));
   }
   restoring = false;

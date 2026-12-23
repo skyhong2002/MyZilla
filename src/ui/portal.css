@@ -205,6 +205,32 @@
   margin-top: 8px;
 }
 
+.skeleton.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-2);
+  border: 0;
+  background: none;
+}
+.skeleton.tiles > div {
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-m);
+  background: var(--surface);
+}
+.skeleton.tiles b + b {
+  display: none;
+}
+.skeleton.plain > div {
+  padding-inline: 0;
+  border: 0;
+}
+.skeleton.plain {
+  border: 0;
+  background: none;
+}
+
 /* 3. Shared rows ----------------------------------------------------------- */
 .list-title {
   margin: var(--s-6) 0 var(--s-3);
@@ -1068,10 +1094,6 @@ form [role="alert"]:not(:empty) {
   .item > .actions {
     grid-row: 1;
   }
-  .item-meta .tag {
-    padding: 0;
-    background: none;
-  }
   .item-meta .when {
     display: none;
   }
@@ -1172,6 +1194,16 @@ form [role="alert"]:not(:empty) {
   .topic-preview > .button {
     white-space: normal;
   }
+  .topic-preview .wide,
+  .skeleton.tiles span {
+    display: none;
+  }
+  .skeleton.tiles > div {
+    justify-content: center;
+    padding: 8px;
+    border-color: transparent;
+    background: none;
+  }
   .resume-card:nth-child(n + 5) {
     display: none;
   }
@@ -1186,6 +1218,9 @@ form [role="alert"]:not(:empty) {
   }
   .workspace-item.inbox-item > .actions {
     display: none;
+  }
+  .workspace-item.inbox-item .item-url {
+    white-space: normal;
   }
   .page-head:has(> .actions > :only-child) > div:first-child {
     display: contents;

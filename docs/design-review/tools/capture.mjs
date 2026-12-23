@@ -29,7 +29,8 @@ async function photograph(state) {
   const record = { id: state.id, size: sizeName, external: [], errors: [], failedSteps: [] };
   let pending = 0,
     quietSince = Date.now(),
-    expired = false;
+    expired = false,
+    secret = false;
   const deleted = new Set();
   const settle = async (limit = 9000) => {
     const start = Date.now();
@@ -63,10 +64,13 @@ async function photograph(state) {
         if (state.fake === "hang") return;
         if (request.method() === "DELETE") deleted.add(url.pathname.split("/").pop());
         if (url.pathname.endsWith("/link")) return route.fulfill({ json: { path: "/s/example-short-link" } });
-        if (url.pathname.endsWith("/device-token"))
+        if (url.pathname.endsWith("/device-token") && (secret = true))
           return route.fulfill({ json: { token: "example-sync-key-not-a-real-credential-0000" } });
         return route.fulfill({ json: { ok: true } });
       }
+      if (secret && url.pathname === "/api/community/me")
+        return route.fetch().then(async (response) =>
+          route.fulfill({ json: { ...(await response.json()), deviceKey: true } }));
       // Later reads agree with a delete that was only pretended.
       if (deleted.size && url.pathname === "/api/portal/items")
         return route.fetch().then(async (response) => {

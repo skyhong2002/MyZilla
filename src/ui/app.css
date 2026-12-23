@@ -397,8 +397,13 @@ input[readonly] {
   font-family: var(--font-mono);
   font-size: var(--fs-s);
 }
-[aria-invalid="true"] {
+[aria-invalid="true"],
+[aria-invalid="true"]:focus-visible {
   border-color: var(--danger);
+  background: var(--danger-soft);
+}
+[aria-invalid="true"]:focus-visible {
+  outline-offset: 2px;
 }
 .field-error {
   display: block;
@@ -869,7 +874,7 @@ body:has(.app-header:not(.signed-out)) {
 .section-heading {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: var(--s-2) var(--s-4);
   margin-bottom: var(--s-4);
@@ -1047,6 +1052,9 @@ body:has(.app-header:not(.signed-out)) {
 }
 .more-menu .menu :is(button, a):hover {
   background: var(--surface-2);
+}
+.address-site {
+  display: none;
 }
 /* One visited page; see pageRow(). */
 .page-row {
@@ -1228,6 +1236,10 @@ body:has(.app-header:not(.signed-out)) {
   background: transparent;
   color: var(--text-2);
   text-align: center;
+}
+.empty + .note,
+.list + .note {
+  margin-top: var(--s-4);
 }
 .empty h3 {
   font-size: var(--fs-m);
@@ -1853,6 +1865,12 @@ dialog .heading {
   button,
   .button {
     min-height: 40px;
+  }
+  .address-full {
+    display: none;
+  }
+  .address-site {
+    display: inline;
   }
   .page-row-body > a {
     padding-block: 2px;

@@ -115,7 +115,13 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator('.app-nav [data-view="overview"]').click();
   assert.equal(await page.locator("#time-stat").innerText(), "尚未記錄");
-  await page.getByRole("link", { name: "展開五個面向 →", exact: true }).click();
+  await page.getByRole("link", { name: "全部洞察 →", exact: true }).click();
+  await page.locator('[data-jump="sites"]').click();
+  await page.locator("#sites-list tr").first().waitFor();
+  assert.equal(
+    await page.locator("#personal-insights > section:visible").count(),
+    0,
+  );
   for (const id of ["map", "paths", "changes", "pairs", "long", "map"]) {
     await page.locator(`[data-jump="${id}"]`).click();
     await page.waitForFunction(
@@ -138,7 +144,8 @@ try {
   const card = page.locator(".topic-card").filter({
     has: page.getByRole("heading", { name: "身分驗證與 OAuth", exact: true }),
   });
-  await card.getByText("查看依據", { exact: true }).click();
+  // The topic itself opens onto its pages.
+  await card.locator("summary").first().click();
   await card.locator(".insight-evidence ul").waitFor();
   assert.equal(await card.locator(".insight-evidence li").count(), 20);
   await card.getByRole("button", { name: "下一頁", exact: true }).click();
@@ -163,6 +170,7 @@ try {
   const changed = page.locator(".topic-card").filter({
     has: page.getByRole("heading", { name: "我的身分驗證專案", exact: true }),
   });
+  await changed.locator("summary").first().click();
   await changed.getByText("調整這個主題", { exact: true }).click();
   await changed.locator("select").selectOption("exclude");
   await changed.getByRole("button", { name: "儲存調整", exact: true }).click();
