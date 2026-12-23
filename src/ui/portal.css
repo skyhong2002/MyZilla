@@ -11,11 +11,9 @@
 .public-welcome h1 {
   max-width: 13em;
   font-size: 2.5rem;
+  word-break: keep-all;
   line-height: 1.25;
   letter-spacing: 0;
-}
-.public-welcome h1 span {
-  display: inline-block;
 }
 .public-welcome .lead {
   max-width: 32em;
