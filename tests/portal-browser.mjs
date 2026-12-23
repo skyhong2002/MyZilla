@@ -135,7 +135,7 @@ try {
     .locator(".ux-confirm")
     .getByRole("button", { name: "開始匯入", exact: true })
     .click();
-  await page.getByText(/匯入完成：接受 2、拒收 0/).waitFor();
+  await page.getByText(/已匯入 2 筆。/).waitFor();
   const rssDownload = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "下載私人書籤 RSS", exact: true })

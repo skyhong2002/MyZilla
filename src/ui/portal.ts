@@ -182,7 +182,7 @@ function render() {
         (loadFailed
           ? `<section class="error-state" role="alert"><h2>暫時讀不到你的入口</h2><p>${esc(notice)}</p><p class="note">收藏與瀏覽紀錄都沒有變動。</p><button class="primary" data-action="retry-load">重新載入</button></section>`
           : skeleton());
-  root.innerHTML = `<a class="skip-link" href="#portal-main">跳到主要內容</a><div class="portal-shell${signedIn ? "" : " portal-public"}">${header()}<div class="portal-layout"><main id="portal-main" tabindex="-1">${signedIn ? sectionTabs(kind as Section, "同組頁面") : ""}<div class="notice-row${copy ? " has-copy" : ""}"><div id="notice" class="${noticeTone}" role="status" aria-live="polite">${loadFailed && !me ? "" : esc(notice)}${noticeTone === "success" && notice.startsWith("匯入") ? ' <a href="#bookmark">查看我的網址</a>' : ""}</div>${copy}</div>${body}</main></div>${siteFooter()}<dialog id="editor" aria-label="收藏編輯與分享"></dialog></div>`;
+  root.innerHTML = `<a class="skip-link" href="#portal-main">跳到主要內容</a><div class="portal-shell${signedIn ? "" : " portal-public"}">${header()}<div class="portal-layout"><main id="portal-main" tabindex="-1">${signedIn ? sectionTabs(kind as Section, "同組頁面") : ""}<div class="notice-row${copy ? " has-copy" : ""}"><div id="notice" class="${noticeTone}" role="status" aria-live="polite">${loadFailed && !me ? "" : esc(notice)}${noticeTone === "success" && notice.startsWith("已匯入") ? ' <a href="#bookmark">查看我的網址</a>' : ""}</div>${copy}</div>${body}</main></div>${siteFooter()}<dialog id="editor" aria-label="收藏編輯與分享"></dialog></div>`;
 }
 function content() {
   if (["home", "inbox", "collections"].includes(kind))
@@ -211,7 +211,7 @@ function searches() {
   }${pagination()}`;
 }
 const newLabel = () =>
-  `新增${kind === "movie" ? "電影" : kind === "mood" ? "心情" : "網址"}`;
+  `新增${labels[kind].replace("我的", "")}`;
 function collection() {
   const filtered = !!query || scope !== "all" || audience !== "mine";
   const filters = [
@@ -390,7 +390,11 @@ async function load() {
     history.replaceState(null, "", incoming);
   }
 }
-async function run(job: () => Promise<void>, blocking = true) {
+async function run(
+  job: () => Promise<void>,
+  blocking = true,
+  source?: string,
+) {
   if (busy && blocking) return;
   if (blocking) busy = true;
   const finish = pendingUI(root, blocking);
@@ -402,6 +406,23 @@ async function run(job: () => Promise<void>, blocking = true) {
       // First load failed: show one error with a retry instead of a placeholder.
       loadFailed = true;
       render();
+      return;
+    }
+    // Signed out: the message goes under the form that was sent.
+    const form = me
+      ? null
+      : root.querySelector<HTMLFormElement>(`form[data-form="${source}"]`);
+    if (form) {
+      form.querySelector("[role=alert]")?.remove();
+      const error = document.createElement("p");
+      error.setAttribute("role", "alert");
+      error.textContent = notice;
+      form.querySelector("button")!.before(error);
+      const field = form.querySelector<HTMLInputElement>("input[type=password]");
+      field?.setAttribute("aria-invalid", "true");
+      error.scrollIntoView({ block: "nearest" });
+      // The form is still locked here; it is released when run() finishes.
+      queueMicrotask(() => field?.focus({ preventScroll: true }));
       return;
     }
     const editing = document.querySelector<HTMLDialogElement>("#editor[open]");
@@ -606,7 +627,14 @@ root.addEventListener("submit", (event) => {
         cancel.remove();
         bar.remove();
         noticeTone = rejected || cancelImport ? "" : "success";
-        notice = `${cancelImport ? "匯入已停止" : "匯入完成"}：接受 ${accepted}、拒收 ${rejected}、未處理 ${backup.items.length - accepted - rejected}。再次匯入同一份檔案只會更新，不會重複新增。`;
+        const left = backup.items.length - accepted - rejected;
+        notice =
+          `${cancelImport ? "匯入已停止，" : ""}已匯入 ${accepted} 筆。` +
+          (rejected
+            ? `${rejected} 筆格式有誤，沒有匯入，原因已存成檔案下載。`
+            : "") +
+          (left ? `還有 ${left} 筆沒有處理。` : "") +
+          "再次匯入同一份檔案只會更新，不會重複新增。";
         if (errors.length)
           download(
             new Blob([JSON.stringify(errors, null, 2)], {
@@ -618,7 +646,7 @@ root.addEventListener("submit", (event) => {
       }
     }
     await load();
-  });
+  }, true, form.dataset.form);
 });
 root.addEventListener("click", (event) => {
   const target = event.target as HTMLElement;

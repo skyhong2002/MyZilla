@@ -7,7 +7,7 @@ export function installTabCollector(
 ) {
   const target = document.createElement("section");
   target.className = "tab-collector";
-  target.innerHTML = `<h2>把開啟的分頁留下來</h2><p>挑選分頁或群組中的連結，送進自己的待整理清單，再到網站整理與分享。</p><button type="button" data-read-tabs>挑選開啟的分頁</button><p role="status" data-tabs-status></p><div data-tabs-list></div>`;
+  target.innerHTML = `<h2>整理開啟的分頁</h2><p>只會把你勾選的連結加入待整理。可逐頁或按群組挑選，再到網站整理與分享。</p><button type="button" data-read-tabs>挑選開啟的分頁</button><p role="status" data-tabs-status></p><div data-tabs-list></div>`;
   document.getElementById("settings")!.append(target);
   let tabs: any[] = [],
     busy = false;
@@ -32,7 +32,7 @@ export function installTabCollector(
       void run(async () => {
         const data = await command("collect-tabs");
         tabs = data.items;
-        status.textContent = `找到 ${tabs.length} 個網頁分頁；${data.excluded} 個非網頁或私人分頁未列入。尚未傳送任何連結。`;
+        status.textContent = `找到 ${tabs.length} 個網頁分頁，尚未傳送任何連結。另有 ${data.excluded} 個非網頁或私人分頁未列入。`;
         if (!tabs.length) {
           target.querySelector("[data-tabs-list]")!.replaceChildren();
           status.textContent += " 請先開啟想整理的網頁，再重新挑選。";

@@ -99,7 +99,7 @@ function homeDigest(d: any) {
       month: "numeric",
       day: "numeric",
     });
-  return `<section class="home-digest"><h2>${icon("spark")}本週回顧</h2><p class="home-digest-headline">${esc(d.headline)}</p><ul>${d.observations.map((o: any) => `<li>${esc(o.title)}</li>`).join("")}</ul>${d.threads.length ? `<p class="home-digest-threads"><strong>值得繼續</strong>${d.threads.map((t: any) => esc(t.title)).join("、")}</p>` : ""}<p class="note">${day(d.from)}–${day(d.to - 1)}，AI 依標題與網址整理</p><a class="button" href="/dashboard.html#overview">看完整回顧與依據</a></section>`;
+  return `<section class="home-digest"><h2>${icon("spark")}本週回顧</h2><p class="home-digest-headline">${esc(d.headline)}</p><div class="home-digest-more"><ul>${d.observations.map((o: any) => `<li>${esc(o.title)}</li>`).join("")}</ul>${d.threads.length ? `<p class="home-digest-threads"><strong>值得繼續</strong>${d.threads.map((t: any) => esc(t.title)).join("、")}</p>` : ""}</div><p class="note">${day(d.from)}–${day(d.to - 1)}。由外部 AI 依頁面標題與網址整理，不讀內文。<a href="/help.html#insights">如何產生？</a></p><a class="button" href="/dashboard.html#overview">看完整回顧與依據</a></section>`;
 }
 export async function loadWorkspace(kind: string, api: Api) {
   const p = new URL(location.href).searchParams,
@@ -227,13 +227,20 @@ export function workspace(kind: string, data: any) {
       )}</optgroup></select></label><button class="primary">${icon("search")}<span>搜尋</span></button></form></div>
     ${data.failed ? `<p role="alert">部分內容尚未讀取。${action("retry", "重試")}</p>` : ""}
     ${blank ? startGuide() : `<div class="home-columns"><div class="home-main">${section("常用收藏", '<a href="/#bookmark">管理</a>', shortcuts)}${section("接著上次看", '<a href="/dashboard.html#history">全部歷史</a>', resume + groupedHistory)}${section("持續關注的線索", '<a href="/dashboard.html#insights">全部洞察</a>', '<div data-home-insights aria-label="關注線索"><p class="note">正在整理關注線索，可以先使用上方的入口。</p></div>')}</div>
-    <div class="home-aside">${homeDigest(data.digest)}${section(`待整理${data.inbox?.total ? ` <small>${data.inbox.total}</small>` : ""}`, '<a href="/#inbox">全部</a>', inbox + `<div class="home-more">${action("paste", "加入連結")}</div>`)}${section("繼續整理", '<a href="/#collections">所有選集</a>', own)}${section("朋友正在分享", '<a href="/?audience=friends#collections">探索</a>', friends)}</div></div>`}
+    ${homeDigest(data.digest)}<div class="home-aside">${section(`待整理${data.inbox?.total ? ` <small>${data.inbox.total}</small>` : ""}`, '<a href="/#inbox">全部</a>', inbox + `<div class="home-more">${action("paste", "加入連結")}</div>`)}${section("繼續整理", '<a href="/#collections">所有選集</a>', own)}${section("朋友正在分享", '<a href="/?audience=friends#collections">探索</a>', friends)}</div></div>`}
 </div>`;
   }
   if (kind === "inbox") {
     const status = p.get("status") ?? "pending";
+    // Deciding later: buttons on wide rows, one menu on phones.
+    const later = (v: any) =>
+      data.evidence
+        ? ""
+        : v.status === "pending"
+          ? action("keep", "先保留", v.id) + action("dismiss", "略過", v.id)
+          : action("restore", "回到待整理", v.id);
     const row = (v: any, i: number) =>
-      `<article class="workspace-item"><label class="check"><input type="checkbox" data-pick="${i}"><span class="sr-only">選取 ${esc(v.title)}</span></label>${favicon(v.url)}<div class="item-body"><h2><a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" data-favicon-checked="true">${esc(pageLabel(v).title)}</a></h2>${pageLabel(v).detail ? `<p class="page-clue">${esc(pageLabel(v).detail)}</p>` : ""}<p class="item-url" title="${esc(displayUrl(v.url))}">${esc(shortUrl(v.url))} · ${data.evidence ? `${v.days ?? 1} 個日期，最近 ${dayLabel(v.last ?? v.at ?? Date.now())}` : dayLabel(v.created)}</p>${v.note ? `<p class="notes">${esc(v.note)}</p>` : ""}</div><div class="actions">${captureButton(v, "放進選集")}${!data.evidence ? (v.status === "pending" ? action("keep", "先保留", v.id) + action("dismiss", "略過", v.id) : action("restore", "回到待整理", v.id)) : ""}</div></article>`;
+      `<article class="workspace-item inbox-item"><label class="check"><input type="checkbox" data-pick="${i}"><span class="sr-only">選取 ${esc(v.title)}</span></label>${favicon(v.url)}<div class="item-body"><h2><a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" data-favicon-checked="true">${esc(pageLabel(v).title)}</a></h2>${pageLabel(v).detail ? `<p class="page-clue">${esc(pageLabel(v).detail)}</p>` : ""}<p class="item-url" title="${esc(displayUrl(v.url))}">${esc(shortUrl(v.url))} · ${data.evidence ? `${v.days ?? 1} 個日期，最近 ${dayLabel(v.last ?? v.at ?? Date.now())}` : dayLabel(v.created)}</p>${v.note ? `<p class="notes">${esc(v.note)}</p>` : ""}</div><div class="actions">${captureButton(v, "放進選集")}${later(v)}</div><details class="more-menu row-menu"><summary aria-label="更多動作：${esc(v.title)}" title="更多動作">${icon("more")}</summary><div class="menu">${captureButton(v, "放進選集")}${later(v)}</div></details></article>`;
     const blank = data.evidence
       ? '<div class="empty"><p>這個主題在目前期間沒有頁面。</p><a class="button" href="/dashboard.html#insights">回到洞察</a></div>'
       : q()

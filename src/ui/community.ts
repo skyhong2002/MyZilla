@@ -141,7 +141,7 @@ function loggedIn() {
     .map(([id, label]) =>
       `<a href="#${id}" ${current === id ? 'aria-current="page"' : ""}>${label}</a>`,
     ).join("")}</nav>
-    ${!data ? `<section class="community-section"><h2>${views[current]}</h2><div class="account-loading" role="status"><span class="sr-only">正在讀取內容</span></div></section>`
+    ${!data ? `<section class="community-section account-${current}" role="status"><h2 class="sr-only">正在讀取${views[current]}</h2><div class="account-loading"></div><div class="account-loading"></div></section>`
       : `<div class="community-section account-${current}">${panels[current]()}</div>`}`;
 }
 function account() {
@@ -216,16 +216,16 @@ function friends() {
       <div class="actions">
         ${accepted ? `<a href="/?audience=friends&amp;owner=${encodeURIComponent(friend.id)}#collections">查看選集</a>` : ""}
         ${incoming(friend) ? `<button class="primary" data-action="accept" data-id="${esc(friend.id)}">接受</button>` : ""}
-        <button data-action="remove" data-id="${esc(friend.id)}">${accepted ? "移除朋友" : incoming(friend) ? "婉拒" : "取消邀請"}</button>
+        <button data-action="remove" data-id="${esc(friend.id)}" ${accepted ? "" : "data-pending"}>${accepted ? "移除朋友" : incoming(friend) ? "婉拒" : "取消邀請"}</button>
       </div></div>`;
   };
   const requests = people.filter(incoming);
-  return `${requests.length ? `<section><h2>收到的朋友邀請</h2>${requests.map(row).join("")}</section>` : ""}
+  return `<div class="friend-list">${requests.length ? `<section><h2>收到的朋友邀請</h2>${requests.map(row).join("")}</section>` : ""}
     <section><h2>朋友</h2>
       <form data-form="friend"><label>對方帳號<input name="handle" required placeholder="例如 sky" maxlength="32"></label><button class="primary">送出朋友邀請</button></form>
       ${people.length ? people.filter((f: any) => !incoming(f)).map(row).join("") : '<p class="note">還沒有朋友邀請。可請朋友提供帳號，或由擁有者邀請加入本站。</p>'}
       <div class="actions"><a href="/?audience=friends#collections">探索朋友選集 →</a><a href="/#collections">我的與共同編輯選集 →</a></div>
-    </section>
+    </section></div>
     <section><h2>興趣配對</h2>
       <p>只比較已分類網站的類別比例。分數越高，分布越相近。100% 代表比例完全相同，兩人看過的網頁仍可能不同。</p>
       ${!data.matches.enabled ? '<p>尚未開啟比較。到<a href="#account">帳號設定</a>選擇是否開放。</p>' : data.matches.matches.length ? data.matches.matches.map((match: any) => `<article class="match">
@@ -236,7 +236,7 @@ function friends() {
     </section>`;
 }
 function shares() {
-  return `<h2>分享我的興趣摘要</h2><p>建立連結前，先在<a href="#interests">興趣分析</a>確認內容。分享包含顯示名稱、全部造訪總數、分類次數與比例，沒有網站清單、原始網址或標題。</p><p>持有連結的人都能閱讀這份固定快照。連結不列入公開目錄，可隨時撤銷。<a href="/help.html#sharing">分享範圍說明</a></p><form data-form="share"><label>有效期間<select name="days"><option value="1">1 天</option><option value="7" selected>7 天</option><option value="30">30 天</option></select></label><button class="primary">建立分享連結</button></form><h3>有效分享</h3><p class="note">完整連結只在建立時顯示一次，伺服器不保留。遺失時撤銷後重新建立即可。</p>${data.shares.shares.length ? data.shares.shares.map((share: any) => `<div class="source-row"><span>興趣摘要快照 · 到期：${esc(new Date(share.expires).toLocaleString("zh-TW", minuteFormat))}</span><button data-action="revoke-share" data-id="${share.id}">撤銷分享</button></div>`).join("") : "<p>目前沒有有效的分享連結。</p>"}`;
+  return `<section><h2>分享我的興趣摘要</h2><p>建立連結前，先在<a href="#interests">興趣分析</a>確認內容。分享包含顯示名稱、全部造訪總數、分類次數與比例，沒有網站清單、原始網址或標題。</p><p>持有連結的人都能閱讀這份固定快照。連結不列入公開目錄，可隨時撤銷。<a href="/help.html#sharing">分享範圍說明</a></p><form data-form="share"><label>有效期間<select name="days"><option value="1">1 天</option><option value="7" selected>7 天</option><option value="30">30 天</option></select></label><button class="primary">建立分享連結</button></form></section><section><h2>有效分享</h2><p class="note">完整連結只在建立時顯示一次，伺服器不保留。遺失時撤銷後重新建立即可。</p>${data.shares.shares.length ? data.shares.shares.map((share: any) => `<div class="source-row"><span>興趣摘要快照 · 到期：${esc(new Date(share.expires).toLocaleString("zh-TW", minuteFormat))}</span><button data-action="revoke-share" data-id="${share.id}">撤銷分享</button></div>`).join("") : "<p>目前沒有有效的分享連結。</p>"}</section>`;
 }
 async function load() {
   const credential = getToken();
@@ -264,6 +264,7 @@ async function run(
   if (blocking) pending = true;
   const finish = pendingUI(root, blocking);
   const errorBox = document.getElementById("account-error")!;
+  errorBox.closest("form")?.removeAttribute("aria-describedby");
   errorBox.replaceChildren();
   root.querySelector(".account-output")?.after(errorBox);
   try {
@@ -278,7 +279,10 @@ async function run(
     el.classList.toggle("error-state", firstLoad);
     el.textContent = message;
     if (!data && !getToken()) {
-      if (form?.isConnected) form.prepend(el);
+      if (form?.isConnected) {
+        form.append(el);
+        form.setAttribute("aria-describedby", el.id);
+      } else root.querySelector(".google-login")?.after(el);
       el.scrollIntoView({ block: "nearest" });
     }
     if (firstLoad) {
@@ -364,6 +368,7 @@ root.addEventListener("click", (event) => {
           "建立或更換同步金鑰？",
           "原有同步金鑰會立即失效。更換後，請在每個瀏覽器設定檔更新金鑰，才會繼續同步。",
           "建立新金鑰",
+          true,
         ))
       )
         return;
@@ -388,8 +393,11 @@ root.addEventListener("click", (event) => {
       if (
         !(await confirmAction(
           `${button.textContent}？`,
-          `${friend?.name ?? "對方"} 將不再能透過這段朋友關係查看你分享的收藏或興趣。重新加入需要再次接受邀請。`,
+          friend?.status === "accepted"
+            ? `${friend.name} 將無法再透過朋友關係查看你分享的收藏或興趣。重新加入需要再次接受邀請。`
+            : "這份邀請會失效，之後仍可重新邀請。",
           button.textContent ?? "移除",
+          friend?.status === "accepted",
         ))
       )
         return;
@@ -481,7 +489,15 @@ void run(async () => {
       expired: "原登入已過期，請重新登入後連結 Google。",
       state: "登入驗證已失效，請在同一個瀏覽器重新開始。",
     };
-    output = messages[error] ?? "Google 登入未完成，請重新嘗試。";
+    const reason = messages[error] ?? "Google 登入未完成，請重新嘗試。";
+    if (!getToken()) {
+      render();
+      const alert = document.getElementById("account-error")!;
+      root.querySelector(".google-login")!.after(alert);
+      alert.textContent = reason;
+      return;
+    }
+    output = reason;
   }
   await load();
 }, false);

@@ -400,6 +400,7 @@
   min-width: 0;
 }
 .item-body h2 {
+  text-wrap: wrap;
   margin: 0;
   font-size: var(--fs-m);
   font-weight: 600;
@@ -538,8 +539,16 @@
 .home-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-rows: auto 1fr;
   gap: var(--s-6);
   align-items: start;
+}
+.home-main {
+  grid-row: 1 / span 2;
+}
+.home-digest,
+.home-aside {
+  grid-column: 2;
 }
 .home-main,
 .home-aside {
@@ -606,6 +615,7 @@
   padding: 10px var(--s-3) 10px var(--s-4);
 }
 .resume-card h3 {
+  text-wrap: wrap;
   margin: 0;
   overflow: hidden;
   font-size: var(--fs-m);
@@ -931,6 +941,11 @@ a.collection-card:hover {
   font-size: var(--fs-s);
 }
 
+form [role="alert"]:not(:empty) {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 /* 7. Responsive ------------------------------------------------------------ */
 @media (max-width: 1240px) {
   .item {
@@ -974,6 +989,23 @@ a.collection-card:hover {
   .shortcut-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+  /* Phones lead with the week in one sentence; the rest is one tap away. */
+  .home-main,
+  .home-digest,
+  .home-aside {
+    grid-area: auto;
+  }
+  .home-digest {
+    order: -1;
+    padding: var(--s-4);
+  }
+  .home-digest-more,
+  .home-digest .note {
+    display: none;
+  }
+  .home-digest-headline {
+    margin: var(--s-1) 0 var(--s-3);
+  }
 }
 @media (max-width: 700px) {
   .public-welcome h1 {
@@ -1010,15 +1042,6 @@ a.collection-card:hover {
   }
   .page-head > .actions {
     flex-basis: 100%;
-  }
-  .page-head:has(> .actions > :only-child) {
-    flex-wrap: nowrap;
-  }
-  .page-head:has(> .actions > :only-child) > div:first-child {
-    flex-basis: 0;
-  }
-  .page-head:has(> .actions > :only-child) > .actions {
-    flex: none;
   }
   .filters {
     display: grid;
@@ -1142,6 +1165,34 @@ a.collection-card:hover {
   }
   .topic-preview > .button {
     white-space: normal;
+  }
+  .resume-card:nth-child(n + 5) {
+    display: none;
+  }
+  .list > .resume-card:nth-child(4) {
+    border-bottom: 0;
+  }
+  /* Phones: the row is the link; everything to do with it is in one menu. */
+  .workspace-item.inbox-item {
+    grid-template-columns: auto 20px minmax(0, 1fr) auto;
+    gap: 0 10px;
+    padding: 10px 4px 10px var(--s-3);
+  }
+  .workspace-item.inbox-item > .actions {
+    display: none;
+  }
+  .page-head:has(> .actions > :only-child) > div:first-child {
+    display: contents;
+  }
+  .page-head:has(> .actions > :only-child) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--s-1) var(--s-3);
+  }
+  .page-head:has(> .actions > :only-child) p {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
   .tab-bar-row {
     display: grid;

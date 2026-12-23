@@ -18,9 +18,11 @@ ${siteHeader({ page: "help", active: "help", signedOut: !sessionStorage.getItem(
   </header>
   <p id="help-status" role="status"></p>
   <div class="help-layout">
-    <nav class="page-nav" aria-label="說明主題">${topics.map(([id, label]) =>
+    <div class="help-topics">
+      <button type="button" id="topics-toggle" aria-controls="help-topics" aria-expanded="false">主題</button>
+      <nav id="help-topics" class="page-nav" aria-label="說明主題">${topics.map(([id, label]) =>
       `<a href="#${id}">${label}</a>`,
-    ).join("")}</nav>
+    ).join("")}</nav></div>
     <div class="help-sections">
       <section id="login"><h2>登入自己的空間</h2>
         <p>到<a href="/community.html">帳號與朋友</a>，選擇適合你的登入方式。</p>
@@ -35,10 +37,10 @@ ${siteHeader({ page: "help", active: "help", signedOut: !sessionStorage.getItem(
       <section id="import"><h2>匯入舊歷史，持續記錄新活動</h2>
         <ol>
           <li>到<a href="/dashboard.html#settings">匯入與設定</a>下載擴充功能。Chrome、Brave、Arc、Dia 選 Chromium 版，Zen 選 Firefox 版。</li>
-          <li>依頁面步驟，在每個瀏覽器設定檔分別安裝。連接自己的伺服器，填入同步金鑰。更換金鑰後，每個設定檔都要更新。</li>
-          <li>按「匯入本設定檔全部歷史」。擴充功能只能讀取自己的設定檔。要匯入多個瀏覽器的全部設定檔，請改用<a href="/downloads/import_history.py">原生匯入工具</a>，依<a href="/downloads/import-contract.md">匯入步驟</a>操作。工具沒有日期或筆數上限，支援重送與續傳。</li>
+          <li>在每個瀏覽器設定檔分別安裝。到<a href="/community.html#account">帳號</a>取得同步金鑰。在擴充功能填入伺服器網址、瀏覽器、設定檔、裝置與金鑰，按「儲存並連線」。更換金鑰後，每個設定檔都要更新。</li>
+          <li>按「開始記錄」累積新活動。既有歷史沒有前景時間，從開始記錄後才會累積。也可以先記錄，連線後再同步。</li>
+          <li>要找回舊紀錄，可按「匯入本設定檔全部歷史」。擴充功能只能讀取自己的設定檔。要匯入多個瀏覽器的全部設定檔，請改用<a href="/downloads/import_history.py">原生匯入工具</a>，依<a href="/downloads/import-contract.md">匯入步驟</a>操作。工具沒有日期或筆數上限，支援重送與續傳。</li>
           <li>到設定頁的來源清單核對瀏覽器、設定檔與筆數。已用原生工具匯入的設定檔，請勿再用擴充功能匯入。</li>
-          <li>按「開始記錄」累積新活動。既有歷史沒有前景時間，啟用記錄後才會累積。</li>
         </ol>
       </section>
       <section id="history"><h2>找回看過的文章</h2>
@@ -60,7 +62,7 @@ ${siteHeader({ page: "help", active: "help", signedOut: !sessionStorage.getItem(
         </ul>
         <p>這五個面向在私人伺服器依標題與網址分析，可能分類不準，不推論人格。</p>
         <h3>AI 週回顧如何產生？</h3>
-        <p>啟用後，每天 08:00 有新紀錄時，會將擁有者最近 7 天的頁面標題與網址送至外部 AI，推測本週重點與線索。不讀取頁面內文，也不處理其他帳號的歷史。展開「查看依據」可核對原始頁面。</p>
+        <p>只有擁有者能在伺服器排程中開啟或關閉 AI 週回顧。啟用後，每天 08:00 有新紀錄時，會將擁有者最近 7 天的頁面標題與網址送至外部 AI 服務，推測本週重點與線索。不讀取頁面內文，也不處理其他帳號的歷史。展開「查看依據」可核對原始頁面。</p>
       </section>
       <section id="time"><h2>前景時間與歷史推估有什麼不同？</h2>
         <p><strong>前景時間</strong>由擴充功能記錄。瀏覽器有焦點、分頁啟用且電腦未閒置時，才會累積。</p>
@@ -118,14 +120,51 @@ installUX(root);
 const search = document.getElementById("help-search") as HTMLInputElement;
 const sections = [...root.querySelectorAll<HTMLElement>(".help-sections > section")];
 const tocLinks = [...root.querySelectorAll<HTMLAnchorElement>(".help-layout nav a")];
+const toggle = document.getElementById("topics-toggle")!;
+const topbar = root.querySelector<HTMLElement>(".app-topbar")!;
+const topEdge = () => topbar.getBoundingClientRect().height;
+function highlightTopic() {
+  const visible = sections.filter((section) => !section.hidden);
+  const edge = topEdge() + 1;
+  const atEnd = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
+  let current = visible[0];
+  for (const section of visible) {
+    if (!atEnd && section.getBoundingClientRect().top > edge) break;
+    current = section;
+  }
+  for (const link of tocLinks) {
+    if (!current || link.hash !== "#" + current.id) {
+      link.removeAttribute("aria-current");
+      continue;
+    }
+    if (link.hasAttribute("aria-current")) continue;
+    link.setAttribute("aria-current", "location");
+    const list = toggle.parentElement!;
+    if (list.scrollHeight > list.clientHeight) {
+      const row = link.getBoundingClientRect(), box = list.getBoundingClientRect();
+      if (row.top < box.top) list.scrollTop += row.top - box.top;
+      else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;
+    }
+  }
+}
+toggle.addEventListener("click", () => {
+  toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
+});
+toggle.parentElement!.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && toggle.checkVisibility()) {
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.focus();
+  }
+});
 function filter() {
   const q = search.value.trim();
   const pattern = q ? new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu") : null;
-  for (const section of sections) {
+  for (const [index, section] of sections.entries()) {
     for (const mark of section.querySelectorAll("mark"))
       mark.replaceWith(mark.textContent ?? "");
     section.normalize();
     section.hidden = !!pattern && section.textContent!.search(pattern) < 0;
+    tocLinks[index].hidden = section.hidden;
     if (!pattern || section.hidden) continue;
     const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
     const nodes: Text[] = [];
@@ -147,19 +186,24 @@ function filter() {
     }
   }
   const count = sections.filter((s) => !s.hidden).length;
+  toggle.parentElement!.hidden = !count;
   document.getElementById("help-status")!.textContent = q
     ? count ? `找到 ${count} 個說明主題。清除搜尋可查看全部。` : "找不到符合的主題，請換個關鍵字再試。"
     : "";
+  highlightTopic();
 }
 search.addEventListener("input", filter);
 function jump(hash: string) {
-  search.value = "";
-  filter();
-  const section = document.getElementById(hash.slice(1));
-  if (section) {
-    section.scrollIntoView();
-    focusHeading(section);
+  const section = sections.find((s) => "#" + s.id === hash);
+  if (!section) return;
+  if (section.hidden) {
+    search.value = "";
+    filter();
   }
+  toggle.setAttribute("aria-expanded", "false");
+  scrollTo({ top: scrollY + section.getBoundingClientRect().top - topEdge(), behavior: "instant" });
+  focusHeading(section);
+  highlightTopic();
 }
 for (const link of tocLinks) {
   link.addEventListener("click", (event) => {
@@ -179,16 +223,7 @@ if (["chrome-extension:", "moz-extension:"].includes(location.protocol)) {
   });
 }
 
-const spy = new IntersectionObserver(
-  (entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      for (const link of tocLinks)
-        if (link.hash === "#" + entry.target.id)
-          link.setAttribute("aria-current", "location");
-        else link.removeAttribute("aria-current");
-    }
-  },
-  { rootMargin: "-90px 0px -65% 0px" },
-);
-sections.forEach((section) => spy.observe(section));
+addEventListener("scroll", highlightTopic, { passive: true });
+addEventListener("resize", highlightTopic);
+new ResizeObserver(highlightTopic).observe(root);
+highlightTopic();

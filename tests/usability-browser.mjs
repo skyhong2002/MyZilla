@@ -134,7 +134,7 @@ try {
     await invalid.goto(base + path);
     await expect(
       invalid
-        .locator('[data-form="unlock"],[data-form="login"],#connect-form')
+        .locator('[data-form="unlock"],[data-form="login"],#key-choice summary')
         .filter({ visible: true })
         .first(),
     ).toBeVisible();
@@ -281,7 +281,7 @@ try {
   await page.locator(".ux-confirm [data-confirm]").click();
   await page.getByRole("button", { name: "停止匯入", exact: true }).click();
   await expect(page.locator("#notice")).toContainText(
-    "匯入已停止：接受 1、拒收 0、未處理 3",
+    "匯入已停止，已匯入 1 筆。還有 3 筆沒有處理。",
   );
   await page.unroute("**/api/portal/items/*");
   // Last-page deletion clamps page and does not leave an empty out-of-range result.
@@ -317,6 +317,7 @@ try {
   await page.locator("#help-search").fill("相鄰造訪間隔");
   await expect(page.locator("#help-status")).toContainText("找到 1");
   await expect(page.locator("#time")).toBeVisible();
+  await page.locator("#help-search").fill("");
   await page.getByRole("link", { name: "登入", exact: true }).click();
   await expect(page.locator("#help-search")).toHaveValue("");
   await expect(page.locator("#login h2")).toBeFocused();

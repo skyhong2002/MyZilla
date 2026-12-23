@@ -6,6 +6,9 @@ export const viewLabels = {
   settings: "匯入與設定",
 } as const;
 export type View = keyof typeof viewLabels;
+export const periods = [
+  [1, "今天"], [7, "近 7 天"], [30, "近 30 天"], [0, "全部"],
+] as const;
 export interface NavigationState {
   view: View;
   days: number;
@@ -14,7 +17,7 @@ export interface NavigationState {
   offset: number;
 }
 export function readNavigation(url: URL, extension = false): NavigationState {
-  const view = url.hash.slice(1);
+  const view = url.hash === "#ai-digest" ? "overview" : url.hash.slice(1);
   const days = Number(url.searchParams.get("range") ?? 0);
   const offset = Number(url.searchParams.get("offset") ?? 0);
   return {
@@ -23,7 +26,7 @@ export function readNavigation(url: URL, extension = false): NavigationState {
       : extension
         ? "settings"
         : "overview",
-    days: [0, 1, 7, 30].includes(days) ? days : 0,
+    days: periods.some(([value]) => value === days) ? days : 0,
     metric:
       url.searchParams.get("metric") === "milliseconds"
         ? "milliseconds"

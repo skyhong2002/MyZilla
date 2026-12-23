@@ -6,6 +6,7 @@
   overflow-wrap: anywhere;
 }
 .community-main :is(h2, h3) { font-size: var(--fs-l); }
+.community-main :is(button, a.button, summary, .page-nav a) { text-wrap: balance; }
 .community-main .page-nav { flex-wrap: wrap; }
 .community-main .page-nav a { min-height: 44px; white-space: normal; }
 #community-main.login-main { max-width: calc(480px + 2 * var(--gutter)); }
@@ -22,7 +23,8 @@
 .login-options .google-login { margin-top: var(--s-3); }
 .login-options summary { font-size: var(--fs-m); }
 .login-options details, #account-error { scroll-margin-block: 80px; }
-.login-options form #account-error { flex-basis: 100%; }
+.login-options form #account-error { flex-basis: 100%; margin: 0; }
+.login-options .google-login + #account-error { margin: 12px 0 0; }
 .login-options [data-form="register"] { margin-top: var(--s-4); }
 .account-loading {
   min-height: 320px;
@@ -48,7 +50,8 @@
   font: 550 var(--fs-m) / 1.7 var(--font-mono);
   user-select: all;
 }
-#community-main :is(.account-account, .account-friends) > * + *,
+#community-main .account-account > * + *,
+#community-main .friend-list > section + section,
 #community-main .match {
   padding-top: var(--s-5);
   margin-top: var(--s-5);
@@ -68,21 +71,28 @@
 }
 .setting-row button { justify-self: start; }
 .setting-row .actions { margin: 0; }
-#community-main :is([data-action="remove"], [data-action="revoke-share"], [data-action="revoke-device"]) {
+#community-main :is([data-action="remove"]:not([data-pending]), [data-action="revoke-share"], [data-action="revoke-device"]) {
   color: var(--danger);
   background: transparent;
   border-color: transparent;
 }
-#community-main :is([data-action="remove"], [data-action="revoke-share"], [data-action="revoke-device"]):hover {
+#community-main :is([data-action="remove"]:not([data-pending]), [data-action="revoke-share"], [data-action="revoke-device"]):hover {
   background: var(--danger-soft);
 }
 #community-main [data-form="password"] { margin: 16px 0 0; }
-.account-interests {
+.account-friends, .account-shares, .account-interests {
   display: grid;
   grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
   gap: var(--s-6);
   align-items: start;
 }
+.account-friends, .account-shares {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-5) clamp(24px, 4vw, 60px);
+}
+.account-friends [data-pending] { color: var(--text); }
+.account-friends .source-row > div { min-width: 0; }
+.community-section > *, .setting-row > * { min-width: 0; }
 .category-bars { display: grid; gap: var(--s-3); margin: var(--s-4) 0; max-width: 30rem; }
 .category-bars .section-heading { margin-bottom: 4px; font-size: var(--fs-s); }
 .category-bars .section-heading span:last-child {
@@ -98,8 +108,6 @@
 #category-sites select { width: auto; min-width: min(10em, 100%); }
 #category-sites .actions { justify-content: flex-end; }
 #category-sites .source-row strong { font-weight: 550; font-size: var(--fs-s); }
-#community-main :is(.account-account, .account-friends, .account-shares) { max-width: 60rem; }
-#community-main :is([data-form="share"], [data-form="friend"]) { max-width: 28rem; }
 #community-main .match {
   border: 0;
   border-radius: 0;
@@ -107,8 +115,6 @@
 }
 #community-main .match h3 { font-size: var(--fs-m); }
 #community-main .match + .match { border-top: 1px solid var(--border); }
-.account-shares h3 { margin-top: var(--s-5); }
-.account-shares .source-row { justify-content: start; }
 
 /* Help */
 #help-main { max-width: calc(60rem + 2 * var(--gutter)); }
@@ -119,30 +125,35 @@
   align-items: start;
   gap: var(--s-7);
 }
-.help-layout > nav.page-nav {
+#topics-toggle { display: none; }
+.help-topics {
   position: sticky;
   top: 84px;
   max-height: calc(100dvh - 100px);
   overflow-y: auto;
+}
+.help-topics nav.page-nav {
   display: grid;
   gap: 2px;
   margin: 0;
   border: 0;
 }
-.help-layout > nav.page-nav a {
+.help-topics nav.page-nav a {
   justify-content: start;
   padding: 6px 12px;
   border-radius: var(--r-s);
 }
-.help-layout > nav.page-nav a:hover { background: var(--surface-2); }
-.help-layout > nav.page-nav a[aria-current="location"] {
+.help-topics nav.page-nav a:hover { background: var(--surface-2); }
+.help-topics nav.page-nav a[aria-current="location"] {
   color: var(--accent-text);
   text-decoration: underline;
   text-underline-offset: 5px;
 }
+/* Align native fragment navigation with the same top edge as the contents. */
+html:has(#help-main) { scroll-padding-top: 0; }
+html:has(#help .app-header.signed-out) { scroll-padding-top: 61px; }
 .help-sections { line-height: 1.9; }
-.help-sections section { scroll-margin-top: 68px; }
-.help-sections section + section {
+.help-sections section:not([hidden]) ~ section {
   padding-top: var(--s-6);
   margin-top: var(--s-6);
   border-top: 1px solid var(--border);
@@ -153,40 +164,65 @@
 .help-sections :is(ul, ol) { padding-left: 1.4em; }
 .help-sections li::marker { color: var(--text-3); }
 .help-sections mark { color: var(--text); background: var(--accent-soft-2); text-decoration: underline; }
-@media (max-width: 1120px) {
-  .account-interests { grid-template-columns: minmax(0, 1fr); }
-  .account-interests section { max-width: 38rem; }
+@media (max-width: 48rem) {
+  .account-friends, .account-shares, .account-interests, .setting-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .account-friends > section, .account-shares > section + section {
+    border-top: 1px solid var(--border);
+    padding-top: var(--s-5);
+  }
 }
 @media (max-width: 960px) {
-  .help-layout { grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
-  .help-layout > nav.page-nav {
+  html:has(#help-main), html:has(#help .app-header.signed-out) { scroll-padding-top: 53px; }
+  #help-main .page-head { gap: 8px; margin-bottom: 4px; align-items: center; }
+  #help-main .page-head p { display: none; }
+  #help-main .page-head > div { flex: 0 1 auto; }
+  #help-main .help-search { flex: 1 1 13rem; max-width: 24rem; }
+  .help-layout { grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
+  .help-topics { position: static; max-height: none; overflow: visible; border-bottom: 1px solid var(--border); }
+  #topics-toggle {
     display: flex;
-    position: static;
-    max-height: none;
-    overflow: visible;
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--border);
+    justify-content: space-between;
+    width: 100%;
+    min-height: 44px;
+    padding-inline: 0;
+    background: transparent;
+    border: 0;
+    color: var(--accent-text);
   }
-  .help-layout > nav.page-nav a { padding-inline: 7px; }
+  #topics-toggle::after {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    margin: -4px 6px 0;
+  }
+  #topics-toggle[aria-expanded="true"]::after { transform: rotate(225deg); margin-top: 4px; }
+  #topics-toggle[aria-expanded="false"] + nav { display: none; }
+  .help-topics nav.page-nav {
+    display: flex;
+    padding-bottom: 6px;
+  }
+  .help-topics nav.page-nav a { padding-inline: 7px; }
   .help-sections { max-width: 42rem; }
-  .help-sections section { scroll-margin-top: 4px; }
 }
 @media (max-width: 600px) {
   #community-main .page-nav { gap: 0; justify-content: space-between; }
   #community-main .page-nav a { padding-inline: 4px; }
-  .setting-row { grid-template-columns: minmax(0, 1fr); }
   .login-options > * { padding: var(--s-4); }
   .login-options [data-form="legacy"] label { flex-basis: 100%; }
   #category-sites .actions { justify-content: start; }
   .community-main .source-row > div:first-child { min-width: 0; }
-  #help-main .page-head { margin-bottom: 6px; }
-  #help-main .help-search { flex: 1 1 100%; }
-  .help-layout > nav.page-nav a { padding: 4px 6px; }
+  #help-main .help-search { max-width: none; }
+  .help-topics nav.page-nav a { padding: 4px 6px; }
   .help-sections h2 { font-size: var(--fs-l); }
 }
 @media (pointer: coarse) {
   .community-main :is(button, .button, .check-label, summary) { min-height: 44px; }
-  .community-main .actions a {
+  .community-main .actions a, .community-main .match > a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;

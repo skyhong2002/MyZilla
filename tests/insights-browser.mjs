@@ -77,6 +77,7 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(base + "/dashboard.html");
+  await page.locator("#key-choice summary").click();
   await page.locator("#token").fill(token);
   await page.getByRole("button", { name: "解鎖回顧", exact: true }).click();
   await page.locator("#personal-overview h2").waitFor();
@@ -190,7 +191,7 @@ try {
     false,
   );
   await page.screenshot({ path: "data/insights-mobile.png", fullPage: false });
-  await page.getByRole("button", { name: "近 7 天", exact: true }).click();
+  await page.locator("#range-select").selectOption("7");
   await page.locator('[data-jump="changes"]').click();
   await page
     .getByText("其中一期沒有內容紀錄，暫不判定升溫或淡出。", { exact: true })

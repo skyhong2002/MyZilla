@@ -67,6 +67,7 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`http://127.0.0.1:${port}/dashboard.html`);
+  await page.locator("#key-choice summary").click();
   await page.locator("#token").fill(token);
   await page.getByRole("button", { name: "解鎖回顧" }).click();
   await page.waitForFunction(
@@ -100,7 +101,7 @@ try {
   assert.match(await page.locator("#recap-content").innerText(), /225/);
   await page.locator('.app-nav [data-view="history"]').click();
   assert.equal(await page.locator("#overview-view").isVisible(), false);
-  await page.getByRole("button", { name: "下一頁" }).click();
+  await page.locator("#next").click();
   await page.waitForFunction(
     () => document.querySelectorAll(".visit").length === 25,
   );

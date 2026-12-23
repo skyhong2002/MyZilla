@@ -30,6 +30,7 @@ async function photograph(state) {
   let pending = 0,
     quietSince = Date.now(),
     expired = false;
+  const deleted = new Set();
   const settle = async (limit = 9000) => {
     const start = Date.now();
     while (Date.now() - start < limit) {
@@ -60,11 +61,19 @@ async function photograph(state) {
         return route.fulfill({ json: account === "owner" ? DIGEST : { digest: null } });
       if (state.fake && write) {
         if (state.fake === "hang") return;
+        if (request.method() === "DELETE") deleted.add(url.pathname.split("/").pop());
         if (url.pathname.endsWith("/link")) return route.fulfill({ json: { path: "/s/example-short-link" } });
         if (url.pathname.endsWith("/device-token"))
           return route.fulfill({ json: { token: "example-sync-key-not-a-real-credential-0000" } });
         return route.fulfill({ json: { ok: true } });
       }
+      // Later reads agree with a delete that was only pretended.
+      if (deleted.size && url.pathname === "/api/portal/items")
+        return route.fetch().then(async (response) => {
+          const body = await response.json();
+          const items = body.items.filter((item) => !deleted.has(item.id));
+          return route.fulfill({ json: { ...body, items, total: body.total - deleted.size } });
+        });
       return route.continue();
     });
     const page = await context.newPage();

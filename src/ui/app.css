@@ -157,7 +157,7 @@ p,
 small,
 li,
 a {
-  text-wrap: pretty;
+  text-wrap-style: pretty;
 }
 p:last-child {
   margin-bottom: 0;
