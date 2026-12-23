@@ -1,4 +1,4 @@
-import { siteHeader } from "./shell";
+import { siteHeader, siteFooter, sectionTabs, type Section } from "./shell";
 import { minuteFormat, displayUrl } from "./format";
 import { favicon } from "./favicons";
 import { captureButton, installCapture } from "./curation";
@@ -9,6 +9,7 @@ import {
   hydrateHome,
 } from "./workspace";
 import "./app.css";
+import "./portal.css";
 import { revealCurrent } from "./reveal";
 import {
   installUX,
@@ -137,36 +138,14 @@ function state() {
 }
 function header() {
   const signedIn = !!(me || token());
-  return siteHeader(
-    kind === "collections" ? "collections" : "home",
-    signedIn
+  return siteHeader({
+    page: "portal",
+    active: kind as Section,
+    signedOut: !signedIn,
+    account: signedIn
       ? `${me ? `<span class="account-name">${esc(me.account.name)}</span>` : ""}<button data-action="logout">登出</button>`
-      : '<a class="button primary" href="/community.html">帳號登入</a>',
-    false,
-    false,
-    !signedIn,
-  );
-}
-const railGroups: [string, string[]][] = [
-  ["整理", ["home", "inbox", "collections"]],
-  ["收藏", ["bookmark", "article", "movie", "mood"]],
-  ["更多", ["search", "links", "online", "tools"]],
-];
-// One section nav: a left rail on desktop, a scrolling chip row on phones.
-function sidebar() {
-  return `<aside class="portal-rail"><nav class="quick-nav rail-nav" aria-label="入口功能">${railGroups
-    .map(
-      ([group, ids]) =>
-        `<div class="rail-group"><span aria-hidden="true">${group}</span>${ids
-          .map(
-            (id) =>
-              `<a href="#${id}" ${id === kind ? 'aria-current="page"' : ""}>${labels[id]}</a>`,
-          )
-          .join("")}</div>`,
-    )
-    .join(
-      "",
-    )}</nav>${kind === "home" ? "" : `<section class="rail-search" aria-labelledby="rail-search-title"><h2 id="rail-search-title">搜尋外部網站</h2><form data-form="search"><label>關鍵字<input name="query" required maxlength="2000"></label><label>搜尋網站<select name="engine">${options(Object.fromEntries(Object.entries(engines).map(([id, value]) => [id, value.label])), "google")}</select></label><button>搜尋並記錄</button><small>在新分頁開啟 Google 等網站；記錄只有自己看得到。</small></form></section>`}</aside>`;
+      : "",
+  });
 }
 function welcome(legacyOpen: boolean) {
   return `<section class="public-welcome"><div><h1>瀏覽過的、收藏的，都在自己手上。</h1><p class="lead">MyZilla 是自架的個人入口：收藏網址與網摘、整理主題選集，並搜尋自己在各瀏覽器留下的瀏覽紀錄。</p><p class="note">私人內容只在登入後顯示，存在自己的伺服器。</p></div><div class="welcome-card"><h2>登入我的入口</h2><p>使用帳號、Google，或收到的邀請碼。</p><a class="button primary" href="/community.html">帳號登入</a><details class="legacy-access" ${legacyOpen ? "open" : ""}><summary>使用既有存取金鑰</summary><form data-form="unlock"><label>存取金鑰<input name="token" type="password" minlength="32" required autocomplete="off"></label><button>開啟我的入口</button><p class="note"><a href="/help.html#login">金鑰是什麼？第一次登入說明</a></p></form></details></div></section>${productIntro}`;
@@ -179,7 +158,7 @@ function render() {
     !!root.querySelector<HTMLDetailsElement>(".legacy-access")?.open ||
     !!root.querySelector(".session-placeholder");
   document.title = `${me || token() ? labels[kind] : "登入"} · MyZilla`;
-  root.innerHTML = `<a class="skip-link" href="#portal-main">跳到主要內容</a><div class="portal-shell${signedIn ? "" : " portal-public"}">${header()}<div class="portal-layout"><main id="portal-main" tabindex="-1"><div id="notice" class="${noticeTone}" role="status" aria-live="polite">${loadFailed && !me ? "" : esc(notice)}${noticeTone && notice.startsWith("匯入") ? ' <a href="#bookmark">查看我的網址</a>' : ""}</div>${copyControl(notice)}${me ? content() : token() ? (loadFailed ? `<h1>${labels[kind]}</h1><section class="error-state" role="alert"><h2>暫時讀不到你的入口</h2><p>${esc(notice)}</p><p class="note">收藏與瀏覽紀錄都沒有變動。</p><button class="primary" data-action="retry-load">重新載入</button></section>` : `<h1>${labels[kind]}</h1><div class="session-placeholder" aria-label="正在讀取內容"></div>`) : welcome(legacyOpen)}</main>${signedIn ? sidebar() : ""}</div><footer><span>MyZilla</span><span>私人內容只有自己看得到</span></footer><dialog id="editor" aria-label="收藏編輯與分享"></dialog></div>`;
+  root.innerHTML = `<a class="skip-link" href="#portal-main">跳到主要內容</a><div class="portal-shell${signedIn ? "" : " portal-public"}">${header()}<div class="portal-layout"><main id="portal-main" tabindex="-1"><div id="notice" class="${noticeTone}" role="status" aria-live="polite">${loadFailed && !me ? "" : esc(notice)}${noticeTone && notice.startsWith("匯入") ? ' <a href="#bookmark">查看我的網址</a>' : ""}</div>${copyControl(notice)}${me ? content() : token() ? (loadFailed ? `<h1>${labels[kind]}</h1><section class="error-state" role="alert"><h2>暫時讀不到你的入口</h2><p>${esc(notice)}</p><p class="note">收藏與瀏覽紀錄都沒有變動。</p><button class="primary" data-action="retry-load">重新載入</button></section>` : `<h1>${labels[kind]}</h1><div class="session-placeholder" aria-label="正在讀取內容"></div>`) : welcome(legacyOpen)}</main></div>${siteFooter()}<dialog id="editor" aria-label="收藏編輯與分享"></dialog></div>`;
 }
 function content() {
   if (["home", "inbox", "collections"].includes(kind))

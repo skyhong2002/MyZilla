@@ -1,0 +1,123 @@
+/* Account and friends (community.html) and help (help.html). Loaded after app.css. */
+/* 13. Account and friends, help -------------------------------------------- */
+.community-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-4);
+  margin-bottom: var(--s-4);
+}
+.community-grid > section {
+  padding: var(--s-5);
+  border: 1px solid var(--border);
+  border-radius: var(--r-l);
+  background: var(--surface);
+}
+.community-grid form {
+  display: grid;
+  margin: 0;
+}
+.community-grid form button {
+  justify-self: start;
+}
+.community-section > .actions:first-child {
+  margin: 0 0 var(--s-5);
+}
+.community-section > h2 + form,
+.community-section > h2 + p {
+  margin-top: var(--s-2);
+}
+details.community-section > summary {
+  font-size: var(--fs-m);
+}
+.community-section > section {
+  padding: var(--s-4) 0;
+  border-top: 1px solid var(--border);
+}
+.community-section > section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.community-section > section h2,
+.community-section > h3 {
+  font-size: var(--fs-l);
+}
+.google-login {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-s);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.google-login:hover {
+  background: var(--surface-2);
+}
+.category-bars {
+  display: grid;
+  gap: var(--s-3);
+  margin-bottom: var(--s-5);
+}
+.category-bars .section-heading {
+  margin-bottom: 4px;
+  font-size: var(--fs-s);
+}
+.category-bars .section-heading span:last-child {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+#category-sites {
+  max-width: 760px;
+}
+#category-sites select {
+  width: auto;
+  min-width: 150px;
+}
+.match {
+  padding: var(--s-4) var(--s-5);
+  margin-bottom: var(--s-3);
+  box-shadow: none;
+}
+.help-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 820px);
+  justify-content: center;
+  gap: var(--s-6);
+  align-items: start;
+}
+.help-layout > nav.page-nav {
+  position: sticky;
+  top: 84px;
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  border: 0;
+}
+.help-layout > nav.page-nav a {
+  padding: 7px 12px;
+  border-radius: var(--r-s);
+}
+.help-layout > nav.page-nav a:hover {
+  background: var(--surface-2);
+}
+.help-layout > nav.page-nav a[aria-current="location"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.help-layout > nav.page-nav a[aria-current="location"]::after {
+  display: none;
+}
+.help-layout .community-section {
+  scroll-margin-top: 84px;
+}
+.help-layout .community-section h2 {
+  font-size: var(--fs-xl);
+}
+.help-search {
+  max-width: 480px;
+  margin-bottom: var(--s-4);
+}
+

@@ -380,36 +380,36 @@ export function reauthenticate(account: string): Promise<boolean> {
   return authentication;
 }
 
-// Phones fold the primary navigation behind one "選單" button in the header.
+// Phones open the sidebar as a sheet from the "選單" tab. While it is open the
+// page behind it is inert, and closing returns focus to the tab.
 let navToggleInstalled = false;
 export function installNavToggle() {
   if (navToggleInstalled) return;
   navToggleInstalled = true;
-  const setOpen = (button: HTMLElement, open: boolean) => {
+  const setOpen = (open: boolean) => {
+    const button = document.querySelector<HTMLElement>("[data-nav-toggle]");
+    const header = button?.closest(".app-header");
+    if (!button || !header) return;
     button.setAttribute("aria-expanded", String(open));
-    button.closest(".app-header")?.classList.toggle("nav-open", open);
+    header.classList.toggle("nav-open", open);
+    for (const el of document.querySelectorAll<HTMLElement>(
+      "main, .app-topbar, .tab-bar",
+    ))
+      el.inert = open;
+    if (open) header.querySelector<HTMLElement>(".nav-close")?.focus();
+    else button.focus({ preventScroll: true });
   };
+  const isOpen = () => !!document.querySelector(".app-header.nav-open");
   document.addEventListener("click", (event) => {
     const target = event.target as HTMLElement;
-    const button = target.closest<HTMLElement>("[data-nav-toggle]");
-    if (button) {
-      setOpen(button, button.getAttribute("aria-expanded") !== "true");
-      return;
-    }
-    const open = document.querySelector<HTMLElement>(
-      '[data-nav-toggle][aria-expanded="true"]',
-    );
-    if (open && (target.closest("#primary-nav a") || !target.closest(".app-header")))
-      setOpen(open, false);
+    if (target.closest("[data-nav-toggle]")) setOpen(true);
+    else if (
+      isOpen() &&
+      (target.closest("[data-nav-close]") || target.closest("#primary-nav a"))
+    )
+      setOpen(false);
   });
   document.addEventListener("keydown", (event) => {
-    const open = document.querySelector<HTMLElement>(
-      '[data-nav-toggle][aria-expanded="true"]',
-    );
-    if (event.key === "Escape" && open) {
-      setOpen(open, false);
-      open.focus();
-    }
+    if (event.key === "Escape" && isOpen()) setOpen(false);
   });
 }
-
