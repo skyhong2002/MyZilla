@@ -25,7 +25,7 @@
 .login-options details, #account-error { scroll-margin-block: 80px; }
 .login-options form #account-error { flex-basis: 100%; margin: 0; }
 .login-options .google-login + #account-error { margin: 12px 0 0; }
-.login-options [data-form="register"] { margin-top: var(--s-4); }
+.login-options [data-form="register"] + .note { margin: var(--s-3) 0 0; }
 .account-loading {
   min-height: 320px;
   background: repeating-linear-gradient(transparent 0 18px, var(--surface-3) 18px 32px, transparent 32px 44px, var(--surface-2) 44px 60px, transparent 60px 90px);
@@ -102,6 +102,24 @@
 .category-bars progress { display: block; }
 .category-bars .unclassified progress::-webkit-progress-value { background: var(--text-3); }
 .category-bars .unclassified progress::-moz-progress-bar { background: var(--text-3); }
+/* The summary sits on top; the long list of sites uses the full width below. */
+.account-interests.account-interests { grid-template-columns: minmax(0, 1fr); }
+.account-interests > section + section { padding-top: var(--s-5); border-top: 1px solid var(--border); }
+.account-interests .category-bars {
+  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+  gap: var(--s-3) var(--s-7);
+  max-width: none;
+}
+.account-interests .category-bars > .note { grid-column: 1 / -1; margin: 0; }
+#community-main #site-search { max-width: 30rem; }
+.site-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+  column-gap: var(--s-7);
+}
+#category-sites .site-rows .source-row { flex-wrap: nowrap; border-bottom: 1px solid var(--border); }
+#category-sites .source-row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.login-options .login-switch { margin: 0; color: var(--text-2); font-size: var(--fs-s); }
 #category-sites .note { margin: 8px 0; }
 #category-sites .source-row { gap: 6px 16px; }
 #category-sites .source-row > div:first-child { flex: 1 1 9rem; min-width: 0; }

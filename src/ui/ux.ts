@@ -321,7 +321,7 @@ export function reauthenticate(account: string): Promise<boolean> {
     const dialog = document.createElement("dialog");
     dialog.className = "ux-confirm";
     dialog.setAttribute("aria-labelledby", "reauth-title");
-    dialog.innerHTML = `<h2 id="reauth-title">登入已過期</h2><p>輸入仍保留。請登入原帳號，再重新送出剛才的操作。</p><form data-reauth="password"><label>帳號<input name="handle" required autocomplete="username"></label><label>密碼<input name="password" type="password" required autocomplete="current-password"></label><button class="primary">重新登入</button></form><details><summary>使用原始存取金鑰</summary><form data-reauth="key"><label>存取金鑰<input name="token" type="password" required minlength="32" autocomplete="off"></label><button>驗證金鑰</button></form></details><p role="alert"></p><button data-cancel>取消，保留輸入</button>`;
+    dialog.innerHTML = `<h2 id="reauth-title">登入已過期</h2><p>輸入仍保留。請登入原帳號，再重新送出剛才的操作。</p><p role="alert"></p><details><summary>使用原始存取金鑰</summary><form data-reauth="key"><label>存取金鑰<input name="token" type="password" required minlength="32" autocomplete="off"></label><button>驗證金鑰</button></form></details><form data-reauth="password"><label>帳號<input name="handle" required autofocus autocomplete="username"></label><label>密碼<input name="password" type="password" required autocomplete="current-password"></label><div class="actions dialog-actions"><button type="button" data-cancel>取消，保留輸入</button><button class="primary">重新登入</button></div></form>`;
     const finish = (ok: boolean) => {
       dialog.close();
       dialog.remove();

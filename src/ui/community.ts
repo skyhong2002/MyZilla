@@ -93,15 +93,15 @@ function render() {
     !!getToken() ||
     new URL(location.href).searchParams.has("google_complete");
   renderedURL = location.href;
-  document.title = `${signedIn ? views[view() as keyof typeof views] : "登入"} · MyZilla`;
+  document.title = `${signedIn ? views[view() as keyof typeof views] : registering() ? "建立帳號" : "登入"} · MyZilla`;
   root.innerHTML = `<a class="skip-link" href="#community-main">跳到主要內容</a>
     ${siteHeader({
       page: "community", active: "community", login: false, signedOut: !signedIn,
       account: signedIn ? `${data ? `<span class="account-name">${esc(data.me.name)}</span>` : ""}<button data-action="logout">登出</button>` : "",
     })}
     <main id="community-main" tabindex="-1" class="site-main community-main${signedIn ? "" : " login-main"}">
-      <header class="page-head"><div><h1>${signedIn ? "帳號與朋友" : "登入 MyZilla"}</h1>
-        <p>${signedIn ? "管理登入方式、同步金鑰、朋友與分享。原始瀏覽歷史只有自己看得到。" : "登入後回到自己的入口與瀏覽回顧。"}</p>
+      <header class="page-head"><div><h1>${signedIn ? "帳號與朋友" : registering() ? "建立帳號" : "登入 MyZilla"}</h1>
+        <p>${signedIn ? "管理登入方式、同步金鑰、朋友與分享。原始瀏覽歷史只有自己看得到。" : registering() ? "用站主給你的一次性邀請碼，建立自己的空間。" : "登入後回到自己的入口與瀏覽回顧。"}</p>
       </div></header>
       <div class="account-output"><p id="community-message" role="status" aria-live="polite">${esc(output)}</p>${copyControl(output)}</div>
       <div id="account-error" role="alert"></div>
@@ -114,8 +114,15 @@ function render() {
   if (!signedIn)
     root.querySelector(".login-options details[open]")?.scrollIntoView({ block: "start" });
 }
+const registering = () =>
+  new URL(location.href).searchParams.get("view") === "register";
 function login() {
-  const register = new URL(location.href).searchParams.get("view") === "register";
+  // An invited friend came to create an account, so that is the whole page.
+  if (registering())
+    return `<div class="login-options list"><section>
+      <form data-form="register"><label>邀請碼<input name="invitation" required minlength="32" autocomplete="off"></label>${identity}<button class="primary">建立私人帳號</button></form>
+      <p class="note">新帳號從空白的私人空間開始，看不到邀請人的瀏覽歷史。</p>
+    </section><p class="login-switch">已經有帳號？<a href="/community.html">登入</a></p></div>`;
   return `<div class="login-options list">
     <section><h2 class="sr-only">登入帳號</h2>
       <form data-form="login">
@@ -129,9 +136,7 @@ function login() {
       <p class="note">用架設時取得的金鑰開啟原有空間。之後可建立帳號或連結 Google，所有紀錄都會保留。<a href="/help.html#login">第一次登入說明</a></p>
       <form data-form="legacy"><label>存取金鑰<input name="token" type="password" required minlength="32" autocomplete="off"></label><button>使用金鑰開啟</button></form>
     </details>
-    <details ${register ? "open" : ""}><summary>收到加入邀請？建立帳號</summary>
-      <form data-form="register"><label>邀請碼<input name="invitation" required minlength="32" autocomplete="off"></label>${identity}<button class="primary">建立私人帳號</button></form>
-    </details>
+    <p class="login-switch">收到加入邀請？<a href="/community.html?view=register">建立帳號</a></p>
   </div>`;
 }
 function loggedIn() {
@@ -192,13 +197,13 @@ function renderSites() {
   const sites = data.interests.sites.filter((row: any) =>
     row.domain.toLowerCase().includes(siteQuery.toLowerCase()),
   );
-  container.innerHTML = `<p class="note" role="status">${sites.length ? `${sites.length.toLocaleString()} 個網站，顯示前 ${Math.min(siteLimit, sites.length)} 個` : siteQuery ? "找不到網站，請清除搜尋或改用其他網域。" : "同步瀏覽紀錄後，就能在這裡校正網站。"}</p>${sites
+  container.innerHTML = `<p class="note" role="status">${sites.length ? `${sites.length.toLocaleString()} 個網站，${sites.length > siteLimit ? `顯示前 ${siteLimit} 個` : "依造訪次數排列"}` : siteQuery ? "找不到網站，請清除搜尋或改用其他網域。" : "同步瀏覽紀錄後，就能在這裡校正網站。"}</p><div class="site-rows">${sites
     .slice(0, siteLimit)
     .map(
       (row: any) =>
-        `<div class="source-row"><div><strong>${esc(row.domain)}</strong><span>${row.visits.toLocaleString()} 次${row.customized ? " · 自訂分類" : ""}</span></div><div class="actions"><select data-domain="${esc(row.domain)}" aria-label="${esc(row.domain)} 的分類">${data.interests.categories.map((category: any) => `<option value="${category.id}" ${category.id === row.category ? "selected" : ""}>${esc(category.label)}</option>`).join("")}</select>${row.customized ? `<button data-action="reset-category" data-domain="${esc(row.domain)}">恢復規則</button>` : ""}</div></div>`,
+        `<div class="source-row"><div><strong title="${esc(row.domain)}">${esc(row.domain.replace(/^www\./, ""))}</strong><span>${row.visits.toLocaleString()} 次${row.customized ? " · 自訂分類" : ""}</span></div><div class="actions"><select data-domain="${esc(row.domain)}" aria-label="${esc(row.domain)} 的分類">${data.interests.categories.map((category: any) => `<option value="${category.id}" ${category.id === row.category ? "selected" : ""}>${esc(category.label)}</option>`).join("")}</select>${row.customized ? `<button data-action="reset-category" data-domain="${esc(row.domain)}">恢復規則</button>` : ""}</div></div>`,
     )
-    .join("")}`;
+    .join("")}</div>`;
   const button = root.querySelector<HTMLButtonElement>(
     '[data-action="more-sites"]',
   );
@@ -316,8 +321,11 @@ root.addEventListener("submit", (event) => {
     output = "";
     const type = form.dataset.form;
     if (type === "legacy") saveToken(input.token.trim());
-    else if (type === "login" || type === "register")
+    else if (type === "login" || type === "register") {
       saveToken((await api(`/auth/${type}`, "POST", input)).token);
+      if (registering())
+        history.replaceState(null, "", "/community.html" + location.hash);
+    }
     else if (type === "claim" || type === "password")
       saveToken((await api(`/api/community/${type}`, "POST", input)).token);
     else if (type === "profile") {

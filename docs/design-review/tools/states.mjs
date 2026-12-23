@@ -103,7 +103,7 @@ export const STATES = [
   // Account and friends (community.html)
   { id: "community-signed-out", path: "/community.html", account: "none" },
   { id: "community-login-error", path: "/community.html", account: "none", steps: [{ fill: ['[data-form="login"] [name="handle"]', "lin"] }, { fill: ['[data-form="login"] [name="password"]', "not-the-password"] }, { click: ['[data-form="login"] button'] }, { wait: 500 }], view: true },
-  { id: "community-register", path: "/community.html", account: "none", steps: [{ click: ['summary:has-text("邀請")'] }] },
+  { id: "community-register", path: "/community.html", account: "none", steps: [{ click: ['summary:has-text("邀請")', '.login-switch a'] }] },
   { id: "community-account", path: "/community.html#account" },
   { id: "community-secret", path: "/community.html#account", fake: true, steps: [{ click: [button("建立／更換同步金鑰")] }, { click: [".ux-confirm [data-confirm]"] }], view: true },
   { id: "community-interests", path: "/community.html#interests" },

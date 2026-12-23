@@ -73,9 +73,11 @@ let params = new URL(location.href).searchParams;
 let kind = Object.hasOwn(labels, location.hash.slice(1))
   ? location.hash.slice(1)
   : "home";
+// Moods are a diary, so the newest entry leads; links lead with what is in use.
+const defaultSort = () => (kind === "mood" ? "created" : "recent");
 let scope = params.get("scope") ?? "all",
   query = params.get("q") ?? "",
-  sort = params.get("sort") ?? "recent",
+  sort = params.get("sort") ?? defaultSort(),
   offset = Math.max(0, Number(params.get("offset")) || 0),
   audience = params.get("audience") === "friends" ? "friends" : "mine";
 const token = () => sessionStorage.getItem("myzilla-token") ?? "";
@@ -199,14 +201,14 @@ function online() {
 function links() {
   return `${pageHead("短網址管理", "從收藏的「建立分享連結」產生。持有連結的人都能開啟該網址；修改收藏的網址，連結也會跟著更新。")}${
     listing.links?.length
-      ? `<div class="list">${listing.links.map((link: any) => `<article class="record-row"><div><h2>${esc(link.title)}</h2><p>${link.clicks} 次開啟 · ${esc(recentTime(link.expires))} 到期</p></div><button data-action="revoke" data-id="${link.id}">撤銷連結</button></article>`).join("")}</div>`
+      ? `<div class="list">${listing.links.map((link: any) => `<article class="record-row"><div><h2>${esc(link.title)}</h2><p>${link.clicks} 次開啟 · <span>${esc(recentTime(link.expires))} 到期</span></p></div><button data-action="revoke" data-id="${link.id}">撤銷連結</button></article>`).join("")}</div>`
       : `<div class="empty"><p>還沒有分享連結。</p><a class="button" href="#bookmark">從我的網址建立</a></div>`
   }<p class="note">完整短網址只在建立時顯示一次，伺服器不保留原文；遺失時撤銷後重新建立即可。刪除收藏、撤銷或到期後，連結就會失效。</p>`;
 }
 function searches() {
   return `${pageHead("搜尋紀錄", "記下你從這裡或「今天」送往外部網站的關鍵字，只有自己看得到。")}<form class="external-search" data-form="search"><label><span class="sr-only">關鍵字</span><input name="query" type="search" required maxlength="2000" placeholder="搜尋外部網站"></label><label><span class="sr-only">搜尋網站</span><select name="engine">${options(Object.fromEntries(Object.entries(engines).map(([id, value]) => [id, value.label])), "google")}</select></label><button class="primary">${icon("search")}搜尋並記錄</button></form>${
     listing.items.length
-      ? `<div class="list">${listing.items.map((item: any) => `<article class="record-row"><div><h2>${esc(item.query)}</h2><p>${esc(engines[item.engine as keyof typeof engines]?.label)} · ${item.uses} 次 · ${esc(recentTime(item.last_used))}</p></div><div class="actions"><button data-action="search-again" data-id="${item.id}">再次搜尋</button><button data-action="delete-search" data-id="${item.id}">刪除</button></div></article>`).join("")}</div>`
+      ? `<div class="list">${listing.items.map((item: any) => `<article class="record-row"><div><h2>${esc(item.query)}</h2><p>${esc(engines[item.engine as keyof typeof engines]?.label)} · ${item.uses} 次 · <span>${esc(recentTime(item.last_used))}</span></p></div><div class="actions"><button data-action="search-again" data-id="${item.id}">再次搜尋</button><button data-action="delete-search" data-id="${item.id}">刪除</button></div></article>`).join("")}</div>`
       : '<p class="empty">尚無搜尋紀錄。</p>'
   }${pagination()}`;
 }
@@ -230,7 +232,7 @@ function collection() {
     : filtered
       ? '<div class="empty"><p>目前沒有項目。新增收藏，或調整搜尋與分類。</p></div>'
       : `<div class="empty"><h2>還沒有${esc(labels[kind].replace("我的", ""))}</h2><p>${blank[kind]}</p><button data-action="new">新增第一筆</button></div>`;
-  return `${pageHead(labels[kind], `${audience === "friends" ? "朋友分享" : "自己的收藏"}，共 ${(listing.total ?? 0).toLocaleString()} 筆`, `<button class="primary" data-action="new">${newLabel()}</button>`)}<div class="list-toolbar"><form data-form="find"><label><span class="sr-only">搜尋${labels[kind]}</span><input id="find-query" name="query" type="search" value="${esc(query)}" placeholder="${kind === "movie" ? "片名、筆記或標籤" : kind === "mood" ? "標題、筆記或標籤" : "標題、網址或標籤"}"></label><button>搜尋</button></form><div class="filters"><label><span class="sr-only">生活分類</span><select id="scope">${options({ all: "全部分類", ...scopes }, scope)}</select></label><label><span class="sr-only">排序</span><select id="sort">${options({ recent: "最近使用", clicks: "最常開啟", created: "最新加入" }, sort)}</select></label><label><span class="sr-only">內容來源</span><select id="audience">${options({ mine: "自己的", friends: "朋友分享" }, audience)}</select></label></div></div>${filtered ? `<div class="filter-summary"><span>${filters.join(" · ")}</span><button data-action="clear-filters">清除篩選</button></div>` : ""}${listing.items.length ? `<div class="list item-list">${listing.items.map(itemMarkup).join("")}</div>` : empty}${pagination()}`;
+  return `${pageHead(labels[kind], `${audience === "friends" ? "朋友分享" : "自己的收藏"}，共 ${(listing.total ?? 0).toLocaleString()} 筆`, `<button class="primary" data-action="new">${newLabel()}</button>`)}<div class="list-toolbar"><form data-form="find"><label><span class="sr-only">搜尋${labels[kind]}</span><input id="find-query" name="query" type="search" value="${esc(query)}" placeholder="${kind === "movie" ? "片名、筆記或標籤" : kind === "mood" ? "標題、筆記或標籤" : "標題、網址或標籤"}"></label><button>搜尋</button></form><div class="filters"><label><span class="sr-only">生活分類</span><select id="scope">${options({ all: "全部分類", ...scopes }, scope)}</select></label><label><span class="sr-only">排序</span><select id="sort">${options(kind === "mood" ? { created: "最新", recent: "最近修改" } : { recent: "最近使用", clicks: "最常開啟", created: "最新加入" }, sort)}</select></label><label><span class="sr-only">內容來源</span><select id="audience">${options({ mine: "自己的", friends: "朋友分享" }, audience)}</select></label></div></div>${filtered ? `<div class="filter-summary"><span>${filters.join(" · ")}</span><button data-action="clear-filters">清除篩選</button></div>` : ""}${listing.items.length ? `<div class="list item-list">${listing.items.map(itemMarkup).join("")}</div>` : empty}${pagination()}`;
 }
 // What leads a row: the site for links, the score for movies, the mood for moods.
 function lead(item: any) {
@@ -678,6 +680,7 @@ root.addEventListener("click", (event) => {
     query = "";
     scope = "all";
     audience = "mine";
+    sort = defaultSort();
     notice = "";
     noticeTone = "";
     state();
@@ -872,12 +875,12 @@ const restore = async () => {
   params = new URL(location.href).searchParams;
   scope = params.get("scope") ?? "all";
   query = params.get("q") ?? "";
-  sort = params.get("sort") ?? "recent";
   offset = Math.max(0, Number(params.get("offset")) || 0);
   audience = params.get("audience") === "friends" ? "friends" : "mine";
   kind = Object.hasOwn(labels, location.hash.slice(1))
     ? location.hash.slice(1)
     : "home";
+  sort = params.get("sort") ?? defaultSort();
   await run(load, false);
   restoring = false;
 };

@@ -74,6 +74,7 @@ let knownAccount = "",
   restoring = false;
 let generation = 0;
 let switchingKey = false;
+let wasConnected = false;
 let searchGeneration = 0;
 let siteLimit = 25;
 // Validated categorical order; the folded "其他網站" slice is always neutral.
@@ -107,12 +108,13 @@ ${siteHeader({ page: "dashboard", active: state.view, extension, login: false, s
     <div class="section-heading"><h2 id="connection-title">連接你的瀏覽空間</h2><span id="connection-state" class="status-chip">尚未連線</span></div>
     <p id="connection-copy">完整網址、標題、造訪時間與估計前景時間會同步到你指定的伺服器。</p>
     ${extension ? "" : '<a class="access-help primary button" href="/community.html">使用帳號登入</a><button id="switch-key" type="button" hidden>使用其他存取金鑰</button><details id="key-choice"><summary>使用既有存取金鑰</summary>'}
+    ${extension ? '<details id="connection-settings" open><summary>連線設定</summary>' : ""}
     <form id="connect-form">
       ${extension ? '<label class="server-field">伺服器網址<input id="server" type="url" value="https://myzilla.observe.tw" required></label><label>瀏覽器<input id="browser-name" required placeholder="Brave / Zen / Chrome / Arc / Dia"></label><label>設定檔<input id="profile-name" required placeholder="Default / 工作 / 個人"></label><label>裝置<input id="device-name" required placeholder="Sky Mac"></label>' : ""}
       <label class="token-field">存取金鑰<input id="token" type="password" required minlength="32" autocomplete="off" placeholder="貼上你的存取金鑰"></label>
       <button class="${extension ? "primary" : ""}" type="submit">${extension ? "儲存並連線" : "解鎖回顧"}</button>
     </form>
-    ${extension ? "" : "</details>"}
+    </details>
   </div>
   ${extension ? "" : `<div id="digest-settings" hidden>
     <h2>AI 週回顧</h2><p id="digest-status" role="status">正在讀取週回顧…</p>
@@ -252,6 +254,14 @@ function applyNavigation(focus = false) {
     const connection = $("settings").querySelector<HTMLElement>(".connection")!;
     const first = authenticated ? capture : connection;
     if ($("settings").firstElementChild !== first) $("settings").prepend(first);
+    // Once connected the form folds away; it is only needed to change something.
+    if (authenticated !== wasConnected)
+      $<HTMLDetailsElement>("connection-settings").open = !authenticated;
+    wasConnected = authenticated;
+    $("connection-title").textContent = authenticated ? "連線" : "連接你的瀏覽空間";
+    $("connection-copy").textContent = authenticated
+      ? `以「${config?.browser} · ${config?.profile} · ${config?.device}」同步到 ${config?.server}`
+      : "完整網址、標題、造訪時間與估計前景時間會同步到你指定的伺服器。";
     $("connect-form").querySelector("button")!.classList.toggle("primary", !authenticated);
     $("toggle").classList.toggle("primary", authenticated && !config?.enabled);
     updateCaptureNote();
@@ -474,7 +484,7 @@ function render() {
       .slice(0, 8)
       .map(
         (s, i) =>
-          `<div class="rank"><span class="rank-number">${i + 1}</span>${favicon("https://" + s.domain)}<div class="rank-main"><div class="rank-label"><strong>${escape(s.domain)}</strong><span>${value(s[state.metric])}</span></div><div class="bar"><i style="width:${(s[state.metric] / active[0][state.metric]) * 100}%"></i></div></div></div>`,
+          `<div class="rank"><span class="rank-number">${i + 1}</span>${favicon("https://" + s.domain)}<div class="rank-main"><div class="rank-label"><strong title="${escape(s.domain)}">${escape(s.domain.replace(/^www\./, ""))}</strong><span>${value(s[state.metric])}</span></div><div class="bar"><i style="width:${(s[state.metric] / active[0][state.metric]) * 100}%"></i></div></div></div>`,
       )
       .join("");
     const parts = active
@@ -491,7 +501,7 @@ function render() {
       })
       .join(",");
     $("distribution").innerHTML =
-      `<div class="donut" role="img" aria-label="${state.metric === "visits" ? "造訪次數" : "前景時間"}分布" style="background:conic-gradient(${gradient})"><div><span>${state.metric === "visits" ? "總造訪" : "前景時間"}</span><strong>${value(total)}</strong></div></div><ul class="legend">${parts.map((s, i) => `<li><i style="background:${s.name === "其他網站" ? otherColor : colors[i]}"></i><span>${escape(s.name)}</span><b>${s.value / total < 0.01 ? "不到 1" : Math.round((s.value / total) * 100)}%</b></li>`).join("")}</ul>`;
+      `<div class="donut" role="img" aria-label="${state.metric === "visits" ? "造訪次數" : "前景時間"}分布" style="background:conic-gradient(${gradient})"><div><span>${state.metric === "visits" ? "總造訪" : "前景時間"}</span><strong>${value(total)}</strong></div></div><ul class="legend">${parts.map((s, i) => `<li><i style="background:${s.name === "其他網站" ? otherColor : colors[i]}"></i><span>${escape(s.name.replace(/^www\./, ""))}</span><b>${s.value / total < 0.01 ? "不到 1" : Math.round((s.value / total) * 100)}%</b></li>`).join("")}</ul>`;
     $("insight-summary").innerHTML =
       `<div class="eyebrow">${state.metric === "visits" ? "最常造訪" : "前景時間最長"}</div><h3>${escape(active[0].domain)}</h3><p>占這段期間${state.metric === "visits" ? "造訪次數" : "估計前景時間"}的 <strong>${Math.round((active[0][state.metric] / total) * 100)}%</strong>。</p><p>共 ${report.sites.length.toLocaleString()} 個網站與來源，${report.visitCount.toLocaleString()} 次造訪。</p>`;
   }
@@ -501,7 +511,7 @@ function render() {
     .slice(0, siteLimit)
     .map(
       (s) =>
-        `<tr><th scope="row">${favicon("https://" + s.domain)}${escape(s.domain)}</th><td>${s.visits.toLocaleString()}</td><td>${duration(s.milliseconds)}</td></tr>`,
+        `<tr><th scope="row" title="${escape(s.domain)}">${favicon("https://" + s.domain)}${escape(s.domain.replace(/^www\./, ""))}</th><td>${s.visits.toLocaleString()}</td><td>${duration(s.milliseconds)}</td></tr>`,
     )
     .join("");
   $("more-sites").hidden = sites.length <= siteLimit;

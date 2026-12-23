@@ -78,7 +78,7 @@ try {
     .split("：")
     .at(-1);
   await guest.goto(base + "/community.html");
-  await guest.getByText("收到加入邀請？建立帳號", { exact: true }).click();
+  await guest.getByRole("link", { name: "建立帳號", exact: true }).click();
   await submit(
     guest,
     "register",

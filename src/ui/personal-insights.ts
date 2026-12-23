@@ -189,7 +189,7 @@ export function personalInsights(api: Api) {
               `/api/insights/evidence?${query}&topic=${encodeURIComponent(detail.dataset.evidence!)}&offset=${offset}`,
             );
             detail.dataset.loaded = "1";
-            target.innerHTML = `<p>共 ${r.total} 頁${r.total > 20 ? `，第 ${offset + 1}–${Math.min(offset + 20, r.total)} 項` : ""}</p><ul class="page-rows">${r.items.map((p: any) => `<li>${pageRow(p, `最近${dayLabel(p.last)}${p.days ? ` · ${p.days} 個不同日期` : ""}`)}</li>`).join("")}</ul>${offset > 0 ? "<button data-prev>上一頁</button>" : ""}${offset + 20 < r.total ? "<button data-next>下一頁</button>" : ""}`;
+            target.innerHTML = `<p>共 ${r.total} 頁${r.total > 20 ? `，第 ${offset + 1}–${Math.min(offset + 20, r.total)} 項` : ""}</p><ul class="page-rows">${r.items.map((p: any) => `<li>${pageRow(p, `${dayLabel(p.last)}看過${p.days ? `，共 ${p.days} 天` : ""}`)}</li>`).join("")}</ul>${offset > 0 ? "<button data-prev>上一頁</button>" : ""}${offset + 20 < r.total ? "<button data-next>下一頁</button>" : ""}`;
             if (focused) {
               target.tabIndex = -1;
               target.focus({ preventScroll: true });

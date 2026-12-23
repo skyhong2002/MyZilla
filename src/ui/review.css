@@ -653,3 +653,7 @@ a:is(.visit, .recent-visit):hover strong { color: var(--accent-text); text-decor
     min-height: 44px;
   }
 }
+.extension-settings, .extension-settings ~ #setup-guide { max-width: none !important; }
+#connection-settings { margin: var(--s-3) 0 0; }
+#connection-copy { overflow-wrap: anywhere; }
+.sites-table tbody th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
