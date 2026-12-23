@@ -1,3 +1,4 @@
+import { unavailable } from "../http/public-page";
 import type { Hono } from "hono";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
@@ -407,9 +408,9 @@ export function registerPortal(app: Hono, registry: Registry) {
         "SELECT l.id,i.data FROM portal_links l JOIN portal_items i ON l.account=i.account AND l.item=i.id WHERE l.hash=? AND l.expires>?",
       )
       .get(digest(c.req.param("token")), Date.now());
-    if (!row) return c.text("連結已失效或撤銷", 404);
+    if (!row) return c.html(unavailable("這個連結不存在、已到期或已撤銷。"), 404);
     const value = JSON.parse(row.data as string);
-    if (!value.url) return c.text("此項目已移除網址", 404);
+    if (!value.url) return c.html(unavailable("這項收藏已移除網址。"), 404);
     db.prepare("UPDATE portal_links SET clicks=clicks+1 WHERE id=?").run(
       row.id!,
     );

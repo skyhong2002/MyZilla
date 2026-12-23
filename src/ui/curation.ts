@@ -1,4 +1,4 @@
-import { installIcons } from "./icons";
+import { icon, installIcons } from "./icons";
 import {
   escapeText as esc,
   announce,
@@ -13,8 +13,13 @@ export type Api = (
   body?: unknown,
 ) => Promise<any>;
 export type Pick = { url: string; title: string; note?: string };
-export const captureButton = (p: Pick, label = "整理這個連結") =>
-  `<button type="button" class="curate-button" data-curate-url="${esc(p.url)}" data-curate-title="${esc(p.title.slice(0, 500))}" data-curate-note="${esc(p.note ?? "")}">${label}</button>`;
+// `text` is the short visible form; the full label stays as the accessible name.
+export const captureButton = (
+  p: Pick,
+  label = "整理這個連結",
+  text = label,
+) =>
+  `<button type="button" class="curate-button" ${text === label ? "" : `aria-label="${esc(label)}" title="${esc(label)}"`} data-curate-url="${esc(p.url)}" data-curate-title="${esc(p.title.slice(0, 500))}" data-curate-note="${esc(p.note ?? "")}">${icon("layers")}${text ? `<span>${text}</span>` : ""}</button>`;
 export function topicLink(id: string, label: string, range = "") {
   return `<a class="button" href="/?topic=${encodeURIComponent(id)}&topicName=${encodeURIComponent(label)}${range ? "&" + range : ""}#inbox">挑選相關頁面 →</a>`;
 }
@@ -104,7 +109,12 @@ export async function chooseDestination(
   }
   const dialog = modal(
     `整理 ${picks.length} 個連結`,
-    `<p>加入待整理清單，或放進主題選集。只有加入選集的連結與你填寫的推薦理由會隨選集分享。</p><details><summary>查看已選內容</summary><ul>${picks.map((p) => `<li>${esc(p.title)}</li>`).join("")}</ul></details><button type="button" data-inbox class="primary">加入待整理</button><hr><form data-destination-search><label>搜尋選集<input name="q" type="search" maxlength="2000"></label><button>搜尋選集</button></form><div data-destinations>讀取選集…</div><hr><form data-new-collection><h3>建立新的主題選集</h3><label>選集名稱<input name="title" required maxlength="200" value="${esc(defaultTitle)}"></label><button>建立私人選集並加入</button></form>`,
+    `<ul class="picked">${picks
+      .slice(0, 3)
+      .map((p) => `<li>${esc(p.title)}</li>`)
+      .join(
+        "",
+      )}</ul>${picks.length > 3 ? `<details><summary>查看其餘 ${picks.length - 3} 個</summary><ul class="picked">${picks.slice(3).map((p) => `<li>${esc(p.title)}</li>`).join("")}</ul></details>` : ""}<section><button type="button" data-inbox class="primary">${icon("inbox")}加入待整理</button><p class="note">還沒決定放哪裡，先留在自己的清單。</p></section><section><h3>放進現有選集</h3><form data-destination-search><label><span class="sr-only">搜尋選集</span><input name="q" type="search" maxlength="2000" placeholder="選集名稱"></label><button>搜尋選集</button></form><div data-destinations>正在讀取選集…</div></section><section><h3>建立新的主題選集</h3><form data-new-collection><label>選集名稱<input name="title" required maxlength="200" value="${esc(defaultTitle)}"></label><button>建立私人選集並加入</button></form></section><p class="note">放進選集後，連結與你寫的推薦理由會隨選集分享。</p>`,
   );
   const finish = async (result: any) => {
     clearDirty(dialog);

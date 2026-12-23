@@ -1290,6 +1290,57 @@ dialog .heading {
   box-shadow: var(--shadow-2);
 }
 
+/* Curation dialogs open from every page. */
+.curation-dialog section {
+  padding: var(--s-4) 0;
+  border-top: 1px solid var(--border);
+}
+.curation-dialog section:has(> .primary) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+.curation-dialog section .note {
+  margin: 0;
+}
+.curation-dialog section h3 {
+  font-size: var(--fs-m);
+}
+.curation-dialog section form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  margin: 0 0 var(--s-2);
+}
+.curation-dialog .share-preview {
+  padding: var(--s-4);
+}
+.picked {
+  padding-left: 1.2em;
+  color: var(--text);
+  font-size: var(--fs-s);
+}
+[data-destinations] {
+  display: grid;
+}
+[data-destinations] > [data-destination] {
+  justify-content: space-between;
+  min-height: 44px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+[data-destinations] > [data-destination]:hover {
+  background: var(--surface-2);
+}
+[data-destinations] .actions {
+  margin-top: var(--s-2);
+}
+
 /* 8. Favicons --------------------------------------------------------------- */
 .link-favicon,
 .site-icon {
@@ -1315,6 +1366,27 @@ dialog .heading {
   width: calc(100% - 4px);
   height: calc(100% - 4px);
   object-fit: contain;
+}
+.tint-0 {
+  background: color-mix(in srgb, var(--chart-1) 16%, var(--surface));
+}
+.tint-1 {
+  background: color-mix(in srgb, var(--chart-2) 16%, var(--surface));
+}
+.tint-2 {
+  background: color-mix(in srgb, var(--chart-3) 18%, var(--surface));
+}
+.tint-3 {
+  background: color-mix(in srgb, var(--chart-4) 20%, var(--surface));
+}
+.tint-4 {
+  background: color-mix(in srgb, var(--chart-5) 18%, var(--surface));
+}
+.tint-5 {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+}
+:is(.tint-0, .tint-1, .tint-2, .tint-3, .tint-4, .tint-5) {
+  color: var(--text);
 }
 .favicon-large {
   width: 32px;

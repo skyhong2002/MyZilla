@@ -1,7 +1,7 @@
 export const viewLabels = {
   overview: "總覽",
   insights: "洞察",
-  history: "歷史",
+  history: "瀏覽歷史",
   recap: "回顧",
   settings: "匯入與設定",
 } as const;

@@ -82,7 +82,7 @@ try {
   await page.waitForFunction(
     () => document.querySelector("#visits-stat")?.textContent === "0",
   );
-  await page.locator('.page-nav [data-view="insights"]').click();
+  await page.locator('.app-nav [data-view="insights"]').click();
   assert.equal(new URL(page.url()).searchParams.get("range"), "7");
   await page.getByRole("button", { name: "全部", exact: true }).click();
   await page.waitForFunction(
@@ -96,9 +96,9 @@ try {
     /時間正在慢慢累積/,
   );
   await page.locator("#insights-metric").selectOption("visits");
-  await page.locator('.page-nav [data-view="recap"]').click();
+  await page.locator('.app-nav [data-view="recap"]').click();
   assert.match(await page.locator("#recap-content").innerText(), /225/);
-  await page.locator('.page-nav [data-view="history"]').click();
+  await page.locator('.app-nav [data-view="history"]').click();
   assert.equal(await page.locator("#overview-view").isVisible(), false);
   await page.getByRole("button", { name: "下一頁" }).click();
   await page.waitForFunction(
@@ -115,7 +115,7 @@ try {
     /historical needle/,
   );
   assert.match(page.url(), /q=historical/);
-  await page.locator('.page-nav [data-view="overview"]').click();
+  await page.locator('.app-nav [data-view="overview"]').click();
   await page.goBack();
   await page.waitForFunction(
     () => !document.querySelector("#history-view").hidden,
@@ -131,7 +131,7 @@ try {
   await page.waitForFunction(
     () => document.querySelectorAll(".visit").length === 200,
   );
-  await page.locator('.page-nav [data-view="overview"]').click();
+  await page.locator('.app-nav [data-view="overview"]').click();
   await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: "data/myzilla-desktop.png", fullPage: false });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -142,6 +142,7 @@ try {
     true,
   );
   await page.screenshot({ path: "data/myzilla-mobile.png", fullPage: false });
+  await page.getByRole("button", { name: "選單", exact: true }).click();
   await page.getByRole("button", { name: "登出", exact: true }).click();
   await page.waitForFunction(
     () => document.querySelector("#visits-stat")?.textContent === "—",
@@ -272,7 +273,7 @@ try {
   await extensionPage.waitForFunction(() =>
     document.querySelector("#message")?.textContent?.includes("已連線"),
   );
-  await extensionPage.locator('.site-nav [data-view="settings"]').click();
+  await extensionPage.locator('.app-nav [data-view="settings"]').click();
   await extensionPage
     .getByRole("button", { name: "立即同步", exact: true })
     .click();

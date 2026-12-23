@@ -1,3 +1,4 @@
+import { icon } from "./icons";
 import { siteHeader, siteFooter } from "./shell";
 import { minuteFormat, displayUrl } from "./format";
 import { pageLabel } from "../shared/page-label";
@@ -77,30 +78,96 @@ let siteLimit = 25;
 const colors = [1, 2, 3, 4, 5].map((n) => `var(--chart-${n})`);
 const otherColor = "var(--chart-other)";
 
+const downloads = (extension ? "https://myzilla.observe.tw" : "") + "/downloads";
+const viewCopy: Record<View, string> = {
+  overview: "看看你最常造訪的網站，接著讀最近開過的頁面。",
+  history: "在所選期間的全部紀錄中搜尋標題或網址。",
+  insights: "從頁面標題和網址，找出反覆出現的主題與探索路徑。",
+  recap: "回看這段期間的造訪次數，以及各連結的推估停留時間。",
+  settings: extension ? "管理這個設定檔的記錄、連線與同步。" : "管理連線、匯入既有歷史，核對每個來源的同步筆數。",
+};
 $("app").innerHTML = `
 <a class="skip-link" href="#page-title">跳到主要內容</a>
 ${siteHeader({ page: "dashboard", active: state.view, extension, signedOut: !extension && !token, account: extension ? "" : '<span id="account-name" class="account-name"></span><button id="logout" type="button" hidden>登出</button>' })}
 <main class="site-main">
-<section class="profile"><div class="profile-copy"><div class="title-row"><h1 id="page-title" tabindex="-1">瀏覽回顧</h1><span class="private-badge">私人</span></div><p id="page-scope">總覽 · 全部紀錄</p></div></section>
-<div class="view-toolbar"><nav class="page-nav" aria-label="瀏覽紀錄導覽">${(["overview", "insights", "history", "recap"] as View[]).map((view) => `<a href="#${view}" data-view="${view}">${viewLabels[view]}</a>`).join("")}</nav>
-<div id="range-controls" class="range-controls"><div class="period" role="group" aria-label="回顧範圍"><button data-days="1">今天</button><button data-days="7">近 7 天</button><button data-days="30">近 30 天</button><button data-days="0">全部</button></div><span id="range-label"></span></div></div>
-<div id="message" role="status" aria-live="polite">${extension ? "預設暫停記錄。設定連線後，即可開始同步。" : token ? "正在讀取你的瀏覽紀錄…" : "解鎖後，查看自己的瀏覽紀錄。"}</div>
-<section id="settings" class="connection" aria-labelledby="connection-title"><div class="section-heading"><div><h2 id="connection-title">${extension ? "連接你的瀏覽空間" : "開啟你的私人回顧"}</h2><p id="connection-copy">${extension ? "完整網址、標題、造訪時間與估計前景時間會同步至你指定的伺服器。" : "輸入存取金鑰以讀取紀錄。金鑰只保留在此分頁工作階段。"}</p></div><span id="connection-state" class="status-chip">尚未連線</span></div>
-${extension ? "" : '<button id="switch-key" type="button" hidden>使用其他存取金鑰</button>'}<form id="connect-form">${extension ? '<label class="server-field">伺服器網址<input id="server" type="url" value="https://myzilla.observe.tw" required /></label><label>瀏覽器<input id="browser-name" required placeholder="Brave / Zen / Chrome / Arc / Dia"/></label><label>設定檔<input id="profile-name" required placeholder="Default / 工作 / 個人"/></label><label>裝置<input id="device-name" required placeholder="Sky Mac"/></label>' : ""}<label class="token-field">存取金鑰<input id="token" type="password" required minlength="32" autocomplete="off" placeholder="貼上你的存取金鑰"/></label><button class="primary" type="submit">${extension ? "儲存並連線" : "解鎖回顧"} <span aria-hidden="true">↗</span></button></form>
-${!extension ? '<p class="access-help"><a href="/community.html">使用帳號登入／建立擁有者帳號 →</a></p><p class="access-help">已完成歷史匯入？直接解鎖即可查看。要累積新的紀錄，請在下方安裝擴充功能。</p>' : ""}
-<div id="capture-controls" ${extension ? "" : "hidden"}><div class="section-heading"><div><h3>紀錄與同步</h3><p>開始後累積新的活動；離線紀錄會保留，連線後補送。</p></div></div><div class="actions"><button id="toggle" class="primary" type="button">開始記錄</button><button id="sync" type="button">立即同步</button><button id="import" type="button">匯入本設定檔全部歷史</button></div><p id="capture-status"></p><p class="note">已透過原生工具匯入此設定檔的歷史，直接開始記錄即可，避免重複匯入。</p></div>
+<header class="page-head">
+  <div><div class="title-row"><h1 id="page-title" tabindex="-1"></h1><span class="private-badge">${icon("lock")}私人</span></div><p id="page-scope"></p></div>
+  <div id="range-controls" class="range-controls">
+    <div class="period" role="group" aria-label="回顧範圍"><button data-days="1">今天</button><button data-days="7">近 7 天</button><button data-days="30">近 30 天</button><button data-days="0">全部</button></div>
+    <span id="range-label"></span>
+  </div>
+</header>
+<div class="view-toolbar"><nav class="page-nav" aria-label="瀏覽紀錄導覽">${(["overview", "history", "insights", "recap"] as View[]).map((view) => `<a href="#${view}" data-view="${view}">${view === "history" ? "歷史" : viewLabels[view]}</a>`).join("")}</nav></div>
+<div id="message" role="status" aria-live="polite">${token ? "正在讀取你的瀏覽紀錄…" : ""}</div>
+<section id="settings" aria-labelledby="connection-title">
+  <div id="capture-controls" class="control-row" ${extension ? "" : "hidden"}>
+    <div><h2>紀錄與同步</h2><p id="capture-status" role="status">正在讀取記錄狀態…</p><p id="sync-status" role="status"></p><p class="note">開始後才會記錄新活動。暫停後，已排程的匯入與離線資料仍會同步。</p></div>
+    <div class="actions"><button id="toggle" class="primary" type="button">開始記錄</button><button id="sync" type="button">立即同步</button></div>
+  </div>
+  <div class="connection">
+    <div class="section-heading"><div><h2 id="connection-title">連接你的瀏覽空間</h2><p id="connection-copy">完整網址、標題、造訪時間與估計前景時間會同步至你指定的伺服器。</p></div><span id="connection-state" class="status-chip">尚未連線</span></div>
+    ${extension ? "" : '<a class="access-help primary button" href="/community.html">使用帳號登入</a><button id="switch-key" type="button" hidden>使用其他存取金鑰</button>'}
+    <form id="connect-form">
+      ${extension ? '<label class="server-field">伺服器網址<input id="server" type="url" value="https://myzilla.observe.tw" required></label><label>瀏覽器<input id="browser-name" required placeholder="Brave / Zen / Chrome / Arc / Dia"></label><label>設定檔<input id="profile-name" required placeholder="Default / 工作 / 個人"></label><label>裝置<input id="device-name" required placeholder="Sky Mac"></label>' : ""}
+      <label class="token-field">${extension ? "存取金鑰" : "或使用既有存取金鑰"}<input id="token" type="password" required minlength="32" autocomplete="off" placeholder="貼上你的存取金鑰"></label>
+      <button class="${extension ? "primary" : ""}" type="submit">${extension ? "儲存並連線" : "解鎖回顧"}</button>
+    </form>
+  </div>
+  <div class="control-row" ${extension ? "" : "hidden"}>
+    <div><h2>匯入既有歷史</h2><p>若已用原生工具匯入這個設定檔，直接開始記錄即可，避免重複匯入。</p></div>
+    <button id="import" type="button">匯入本設定檔全部歷史</button>
+  </div>
 </section>
-<section id="setup-guide" class="setup-guide"><div class="section-heading"><div><h2>讓瀏覽紀錄持續累積</h2><p>每個瀏覽器設定檔分別設定一次，就能在這裡一起回顧。</p></div></div><div class="setup-steps"><article><span class="step-number">01</span><h3>安裝擴充功能</h3><p>在使用中的瀏覽器與設定檔安裝對應版本。</p><a href="${extension ? "https://myzilla.observe.tw" : ""}/downloads/myzilla-chromium.zip">Brave / Chrome / Arc / Dia ↗</a><a href="${extension ? "https://myzilla.observe.tw" : ""}/downloads/myzilla-firefox.zip">Zen / Firefox ↗</a><small>Zen／Firefox 測試版重啟後需重新載入。</small></article><article><span class="step-number">02</span><h3>連線並開始記錄</h3><p>從工具列開啟 MyZilla，填入金鑰與來源名稱，按「開始記錄」。</p><a href="${extension ? "https://myzilla.observe.tw" : ""}/downloads/install.md">查看安裝步驟 ↗</a></article><article><span class="step-number">03</span><h3>找回以前看過的內容</h3><p>首次可匯入全部既有歷史，再到總覽與歷史頁探索。</p><a href="${extension ? "https://myzilla.observe.tw" : ""}/downloads/import-contract.md">多瀏覽器歷史匯入說明 ↗</a></article></div><div id="sources-section" hidden><h3>已同步的來源</h3><p class="note">所有期間的累計紀錄，依瀏覽器、設定檔與裝置呈現。</p><div id="sources-list"></div></div></section>
+<section id="setup-guide">
+  <div class="section-heading"><div><h2>讓瀏覽紀錄持續累積</h2><p>每個瀏覽器設定檔都要分別設定一次。</p></div></div>
+  <ol class="setup-steps list">
+    <li><h3>安裝擴充功能</h3><p>下載適合瀏覽器的版本。Zen／Firefox 測試版重啟後需重新載入。</p>
+      <a href="${downloads}/myzilla-chromium.zip">Brave / Chrome / Arc / Dia</a> <a href="${downloads}/myzilla-firefox.zip">Zen / Firefox</a></li>
+    <li><h3>連線並開始記錄</h3><p>從工具列開啟 MyZilla，填入伺服器網址、金鑰與來源名稱，按「開始記錄」。</p><a href="${downloads}/install.md">查看安裝步驟</a></li>
+    <li><h3>找回以前看過的內容</h3><p>首次可匯入全部既有歷史，再到總覽與歷史頁探索。</p><a href="${downloads}/import-contract.md">多瀏覽器歷史匯入說明</a></li>
+  </ol>
+  <div id="sources-section" hidden><h2>已同步的來源</h2><p class="note">依瀏覽器、設定檔與裝置列出所有期間的累計紀錄。</p><div id="sources-list" class="list"></div></div>
+</section>
 <div id="dashboard" class="is-loading" hidden>
-<section id="overview-view" data-panel="overview"><section id="ai-digest" aria-live="polite" hidden></section><div id="personal-overview"></div><div class="stats"><article><strong id="visits-stat">—</strong><span>造訪次數</span></article><article><strong id="sites-stat">—</strong><span>網站與來源</span></article><article><strong id="time-stat">—</strong><span>估計前景時間</span></article><article><strong id="estimated-stat">—</strong><span id="estimated-label">歷史推估停留</span><a href="#recap" data-view="recap">查看各連結與估算門檻 →</a></article></div><p class="note">前景時間由擴充功能記錄；歷史推估依相鄰造訪另計。</p><div class="section-heading"><div><h2>經常造訪的網站</h2><p>從日常的足跡，看看你持續關注什麼。</p></div><div class="sort-control"><label for="metric">排序依據</label><select id="metric"><option value="visits">造訪次數</option><option value="milliseconds">前景時間</option></select></div></div><div id="ranking" class="ranking"></div><a class="text-link" href="#insights" data-view="insights">查看洞察與網站統計 →</a><section class="recent-section"><div class="section-heading"><h2>最近看過的頁面</h2><a class="text-link" href="#history" data-view="history">全部歷史 →</a></div><div id="recent-list"></div></section></section>
+<section id="overview-view" data-panel="overview">
+  <div class="stats list">
+    <article><strong id="visits-stat">—</strong><span>造訪次數</span></article>
+    <article><strong id="sites-stat">—</strong><span>網站與來源</span></article>
+    <article><strong id="time-stat">—</strong><span>估計前景時間</span></article>
+    <article><strong id="estimated-stat">—</strong><a href="#recap" data-view="recap" title="查看各連結與估算門檻"><span id="estimated-label">歷史推估停留</span> →</a></article>
+  </div>
+  <p class="note">前景時間由擴充功能記錄，歷史停留依相鄰造訪推估，兩者分開計算。</p>
+  <div class="overview-columns">
+    <section><div class="section-heading"><h2>經常造訪的網站</h2><div class="sort-control"><label for="metric" class="sr-only">排序依據</label><select id="metric"><option value="visits">造訪次數</option><option value="milliseconds">前景時間</option></select></div></div>
+      <div id="ranking" class="ranking list"></div><a class="text-link" href="#insights" data-view="insights">查看洞察與網站統計 →</a></section>
+    <section class="recent-section"><div class="section-heading"><h2>最近看過的頁面</h2><a href="#history" data-view="history">全部歷史 →</a></div><div id="recent-list" class="list"></div></section>
+  </div>
+  <section id="ai-digest" aria-live="polite" hidden></section><div id="personal-overview"></div>
+</section>
 <section id="insights-view" data-panel="insights" hidden><div id="personal-insights"></div><details><summary>網站使用統計</summary><div class="section-heading"><div><h2>你的注意力分布</h2><p>以造訪次數和估計前景時間，從兩個角度回顧瀏覽習慣。</p></div><select id="insights-metric" aria-label="洞察統計方式"><option value="visits">造訪次數</option><option value="milliseconds">前景時間</option></select></div><div class="insights-grid"><div id="distribution"></div><div id="insight-summary" class="insight-summary"></div></div><p class="method-note">前景時間估計瀏覽器有焦點、分頁啟用且電腦未閒置時的活動，並非實際閱讀時間。</p><div class="section-heading"><h2>所有網站</h2><span id="sites-count"></span></div><div class="table-scroll"><table class="sites-table"><thead><tr><th scope="col">網站</th><th scope="col">造訪次數</th><th scope="col">前景時間</th></tr></thead><tbody id="sites-list"></tbody></table></div><button id="more-sites" type="button" hidden>顯示更多網站</button></details></section>
-<section id="history-view" data-panel="history" hidden><div class="section-heading"><div><h2>瀏覽歷史</h2><p id="history-count">搜尋所有已同步的紀錄。</p></div><label class="search"><span class="sr-only">搜尋造訪紀錄</span><input id="search" type="search" maxlength="2000" placeholder="搜尋標題或網址" aria-label="搜尋造訪紀錄"/></label></div><div id="history-feedback" role="status"></div><button id="clear-search" type="button" hidden>清除搜尋</button><div id="history-list"></div><div class="pagination"><button id="previous" type="button" disabled>← 上一頁</button><span id="page-info"></span><button id="next" type="button" disabled>下一頁 →</button></div></section>
-<section id="recap-view" data-panel="recap" hidden><h2 class="recap-title">這段時間，你看了些什麼？</h2><p class="note">依目前選取期間的全部紀錄整理。</p><div id="recap-content"></div><section id="dwell-panel"></section><a href="#history" data-view="history" class="button">回到歷史，找回那些頁面 →</a></section>
+<section id="history-view" data-panel="history" hidden>
+  <div class="history-tools">
+    <label class="search"><span class="sr-only">搜尋造訪紀錄</span>${icon("search")}<input id="search" type="search" maxlength="2000" placeholder="搜尋標題或網址" aria-label="搜尋造訪紀錄"></label>
+    <button id="clear-search" type="button" hidden>清除搜尋</button>
+    <span id="history-count" role="status"></span>
+    <div class="pagination" id="history-top" hidden>
+      <button type="button" data-page="-1" aria-label="往前翻頁" title="上一頁">←</button><span></span><button type="button" data-page="1" aria-label="往後翻頁" title="下一頁">→</button>
+    </div>
+  </div>
+  <div id="history-feedback" role="status"></div>
+  <div id="history-list" tabindex="-1"></div>
+  <div class="pagination"><button id="previous" data-page="-1" type="button" disabled>← 上一頁</button><span id="page-info"></span><button id="next" data-page="1" type="button" disabled>下一頁 →</button></div>
+</section>
+<section id="recap-view" data-panel="recap" hidden>
+  <div id="recap-content" class="list"><div id="visit-summary"></div><article id="dwell-summary" class="recap-chapter"></article></div>
+  <section id="dwell-panel"></section><a href="#history" data-view="history" class="button">回到歷史，找回那些頁面 →</a>
+</section>
 </div>${siteFooter()}
 </main>`;
 
 function message(text: string, error = false, retry?: () => Promise<void>) {
   $("message").textContent = text;
+  $("message").classList.toggle("sr-only", !error && text.startsWith("已連線"));
   $("message").classList.toggle("error", error);
   if (retry) {
     const title = document.createElement("strong");
@@ -117,10 +184,23 @@ function message(text: string, error = false, retry?: () => Promise<void>) {
     $("message").append(button);
   }
 }
+function updateViewLinks() {
+  document.querySelectorAll<HTMLElement>("[data-view], [data-tab-view]").forEach((el) => {
+    const view = (el.dataset.view ?? el.dataset.tabView) as View;
+    el.setAttribute(
+      "href",
+      navigationUrl(new URL(location.href), { ...state, view }),
+    );
+    if (view === state.view || el.dataset.covers?.split(" ").includes(state.view))
+      el.setAttribute("aria-current", "page");
+    else el.removeAttribute("aria-current");
+  });
+}
 function applyNavigation(focus = false) {
   renderedURL = location.href;
   const settings = state.view === "settings";
-  $("page-title").textContent = settings ? "匯入與設定" : "瀏覽回顧";
+  const title = viewLabels[state.view];
+  $("page-title").textContent = title;
   $("settings").hidden = authenticated && !settings;
   $("setup-guide").hidden = authenticated && !settings;
   $("dashboard").hidden = !authenticated || settings;
@@ -130,21 +210,8 @@ function applyNavigation(focus = false) {
   document
     .querySelectorAll<HTMLElement>("[data-panel]")
     .forEach((el) => (el.hidden = el.dataset.panel !== state.view));
-  document.querySelectorAll<HTMLElement>("[data-view]").forEach((el) => {
-    const view = el.dataset.view as View;
-    el.setAttribute(
-      "href",
-      navigationUrl(new URL(location.href), { ...state, view }),
-    );
-    if (view === state.view) el.setAttribute("aria-current", "page");
-    else el.removeAttribute("aria-current");
-  });
-  // The phone tab covers all four review pages.
-  document.querySelectorAll<HTMLElement>("[data-covers]").forEach((el) => {
-    if (el.dataset.covers!.split(" ").includes(state.view))
-      el.setAttribute("aria-current", "page");
-    else el.removeAttribute("aria-current");
-  });
+  updateViewLinks();
+
   document
     .querySelectorAll<HTMLButtonElement>("[data-days]")
     .forEach((button) => {
@@ -155,16 +222,12 @@ function applyNavigation(focus = false) {
   ($("metric") as HTMLSelectElement).value = state.metric;
   ($("insights-metric") as HTMLSelectElement).value = state.metric;
   ($("search") as HTMLInputElement).value = state.query;
-  const range =
-    state.days === 0
-      ? "全部紀錄"
-      : state.days === 1
-        ? "今天"
-        : `近 ${state.days} 天`;
-  $("page-scope").textContent = settings
-    ? "管理連線、匯入與同步來源"
-    : `${viewLabels[state.view]} · ${range}`;
-  document.title = `${viewLabels[state.view]} · MyZilla`;
+  $("page-scope").textContent = authenticated || extension
+    ? viewCopy[state.view]
+    : "登入後，就能查看只屬於你的瀏覽紀錄。";
+  document.title = `${title} · MyZilla`;
+  $("sources-section").hidden = !authenticated || $("dashboard").classList.contains("load-failed");
+  $("clear-search").hidden = !state.query;
   $("connection-state").textContent = authenticated ? "已連線" : "尚未連線";
   $("connection-state").classList.toggle("connected", authenticated);
   if (!extension) {
@@ -173,8 +236,8 @@ function applyNavigation(focus = false) {
       ? "私人回顧已開啟"
       : "開啟你的私人回顧";
     $("connection-copy").textContent = authenticated
-      ? "這個分頁已登入。要切換到另一把存取金鑰時才需要重新輸入。"
-      : "輸入存取金鑰以讀取紀錄。金鑰只保留在此分頁工作階段。";
+      ? "這個分頁已登入，可直接查看同步紀錄。"
+      : "已匯入的紀錄會保留。登入或金鑰只在這個分頁有效。";
     $("connect-form").hidden = authenticated && !switchingKey;
     $("switch-key").hidden = !authenticated || switchingKey;
     document
@@ -243,11 +306,12 @@ async function status() {
   $("toggle").textContent = config!.enabled ? "暫停記錄" : "開始記錄";
   $("capture-status").textContent =
     `${config!.enabled ? "● 記錄中" : "○ 已暫停"} · 本機 ${data.total.toLocaleString()} 筆 · 待同步 ${data.pending.toLocaleString()} 筆${data.importStatus ? ` · ${data.importStatus}` : ""}`;
-  if (data.syncStatus?.error) message(data.syncStatus.error, true);
-  else if (data.syncStatus?.at)
-    message(
-      `最近同步：${new Date(data.syncStatus.at).toLocaleString("zh-TW", minuteFormat)}`,
-    );
+  $("sync-status").classList.toggle("error", !!data.syncStatus?.error);
+  $("sync-status").textContent = data.syncStatus?.error
+    ? `${errorMessage(data.syncStatus.error)} 請按「立即同步」重試。`
+    : data.syncStatus?.at
+      ? `最近同步：${new Date(data.syncStatus.at).toLocaleString("zh-TW", minuteFormat)}`
+      : "";
 }
 async function api(path: string, method = "GET", body?: unknown) {
   const response = await fetch(`${extension ? config!.server : ""}${path}`, {
@@ -297,36 +361,51 @@ async function refresh() {
   if (!token) return;
   const version = ++generation;
   const { from, to } = bounds();
-
-  const data: Report = await api(`/api/report?from=${from}&to=${to}`);
+  clearTimeout(searchTimer);
+  searchGeneration++;
+  message("正在讀取你的瀏覽紀錄…");
+  let data: Report;
+  try {
+    data = await api(`/api/report?from=${from}&to=${to}`);
+  } catch (error) {
+    if (version !== generation) return;
+    $("history-list").removeAttribute("aria-busy");
+    updatePagination();
+    if (!authenticated || !report || switchingKey) throw error;
+    message(`${errorMessage(error)} 目前仍顯示上次結果。`, true, refresh);
+    return;
+  }
   if (version !== generation) return;
-  report = data;
   if (!extension && !knownAccount) {
     const response = await fetch("/api/community/me", {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(20000),
-    });
-    if (response.ok) {
+    }).catch(() => null);
+    if (response?.ok) {
       const account = await response.json();
+      if (version !== generation) return;
       knownAccount = account.id;
       // Same header as the other pages: the signed-in name next to 登出.
       const name = document.getElementById("account-name");
       if (name) name.textContent = account.name ?? "";
     }
   }
+  if (version !== generation) return;
+  report = data;
   authenticated = true;
   render();
   applyNavigation();
   await Promise.all([
     loadHistory(),
-    loadRecent(from, to),
-    loadSources(),
+    loadSection("recent-list", () => loadRecent(from, to)),
+    loadSection("sources-list", loadSources),
     personal.load(from, to),
     digest.load(),
     dwell.load(from, to),
   ]);
+  updateViewLinks();
   revealCurrent($("app"));
-  if (version === generation) message("已連線 · 所有資料來自你的私人伺服器");
+  if (version === generation && authenticated) message("已連線 · 所有資料來自你的私人伺服器");
 }
 function render() {
   if (!report) return;
@@ -343,7 +422,7 @@ function render() {
   const value = (n: number) =>
     state.metric === "visits" ? `${n.toLocaleString()} 次` : duration(n);
   if (!total) {
-    const empty = `<div class="empty"><h3>${state.metric === "visits" ? "還沒有造訪紀錄" : "時間正在慢慢累積"}</h3><p>${state.metric === "visits" ? "切換日期，或從匯入與設定開始加入紀錄。" : "啟用記錄後才會累積前景時間；回顧頁另提供歷史停留推估。"}</p><a href="#settings" data-view="settings">前往匯入與設定 →</a></div>`;
+    const empty = `<div class="empty"><h3>${state.metric === "visits" ? "還沒有造訪紀錄" : "尚無前景時間"}</h3><p>${state.metric === "visits" ? "切換日期，或從匯入與設定開始加入紀錄。" : "啟用記錄後才會累積前景時間；回顧頁另提供歷史停留推估。"}</p><a href="#settings" data-view="settings">前往匯入與設定 →</a></div>`;
     $("ranking").innerHTML = empty;
     $("distribution").innerHTML = empty;
     $("insight-summary").textContent = "目前期間尚無足夠資料。";
@@ -352,7 +431,7 @@ function render() {
       .slice(0, 8)
       .map(
         (s, i) =>
-          `<div class="rank"><span class="rank-number">${String(i + 1).padStart(2, "0")}</span>${favicon("https://" + s.domain, true)}<div class="rank-main"><div class="rank-label"><strong>${escape(s.domain)}</strong><span>${value(s[state.metric])}</span></div><div class="bar"><i style="width:${(s[state.metric] / active[0][state.metric]) * 100}%"></i></div></div></div>`,
+          `<div class="rank"><span class="rank-number">${i + 1}</span>${favicon("https://" + s.domain)}<div class="rank-main"><div class="rank-label"><strong>${escape(s.domain)}</strong><span>${value(s[state.metric])}</span></div><div class="bar"><i style="width:${(s[state.metric] / active[0][state.metric]) * 100}%"></i></div></div></div>`,
       )
       .join("");
     const parts = active
@@ -384,18 +463,64 @@ function render() {
     .join("");
   $("more-sites").hidden = sites.length <= siteLimit;
   const top = [...report.sites].sort((a, b) => b.visits - a.visits)[0];
-  $("recap-content").innerHTML = report.visitCount
-    ? `<article class="recap-chapter"><span>01 / 你的足跡</span><strong>${report.visitCount.toLocaleString()}<small> 次造訪</small></strong><p>你留下了 ${report.sites.length.toLocaleString()} 個網站與來源的紀錄。</p></article><article class="recap-chapter"><span>02 / 最常回來的地方</span><strong class="recap-domain">${escape(top?.domain ?? "—")}</strong><p>${(top?.visits ?? 0).toLocaleString()} 次造訪，占全部造訪的 ${Math.round(((top?.visits ?? 0) / report.visitCount) * 100)}%。</p></article>`
-    : '<div class="empty"><h3>等待你的第一段瀏覽足跡</h3><p>切換期間或先匯入紀錄，再回來看看。</p></div>';
+  $("visit-summary").innerHTML = report.visitCount
+    ? `<article class="recap-chapter"><span>造訪總數</span><strong>${report.visitCount.toLocaleString()}<small> 次造訪</small></strong><p>涵蓋 ${report.sites.length.toLocaleString()} 個網站與來源。</p></article><article class="recap-chapter"><span>最常造訪</span><strong class="recap-domain">${escape(top?.domain ?? "—")}</strong><p>${(top?.visits ?? 0).toLocaleString()} 次造訪，占全部造訪的 ${Math.round(((top?.visits ?? 0) / report.visitCount) * 100)}%。</p></article>`
+    : '<div class="empty"><h2>這段期間還沒有紀錄</h2><p>請切換期間或先匯入紀錄。</p></div>';
 }
-function visitMarkup(v: HistoryVisit, className: string) {
+const clock = new Intl.DateTimeFormat("zh-TW", {
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+function dayLabel(date: Date) {
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) return "今天";
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return "昨天";
+  const year = date.getFullYear() === now.getFullYear() ? "" : `${date.getFullYear()}年`;
+  return `${year}${date.getMonth() + 1}月${date.getDate()}日 週${"日一二三四五六"[date.getDay()]}`;
+}
+function highlight(text: string, pattern?: RegExp) {
+  if (!pattern) return escape(text);
+  return text.split(pattern).map((part, i) =>
+    i % 2 ? `<mark>${escape(part)}</mark>` : escape(part),
+  ).join("");
+}
+function visitMarkup(v: HistoryVisit, className: string, pattern?: RegExp) {
   const label = pageLabel(v);
   const safe = webUrl(v.url);
-  let host = "內部頁面";
-  try {
-    host = new URL(v.url).hostname || host;
-  } catch {}
-  return `<div class="visit-row"><${safe ? "a" : "div"} class="${className}" ${safe ? `href="${escape(safe)}" target="_blank" rel="noopener noreferrer"` : ""}><span class="site-icon" aria-hidden="true">${escape(host.slice(0, 1).toUpperCase())}</span><div><strong>${escape(label.title)}</strong>${label.detail ? `<small class="page-clue">${escape(label.detail)}</small>` : ""}<span>${escape(displayUrl(v.url))}</span><small>${escape(v.source.browser)} · ${escape(v.source.profile)} · ${escape(v.source.device)}</small></div><time>${new Date(v.visitedAt).toLocaleString("zh-TW", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}</time><span aria-hidden="true">${safe ? "↗" : "·"}</span></${safe ? "a" : "div"}>${!extension && safe ? captureButton({ url: safe, title: (v.title || safe).slice(0, 500) }) + `<a class="save-history-link" href="/?captureUrl=${encodeURIComponent(safe)}&captureTitle=${encodeURIComponent(v.title.slice(0, 500))}#bookmark">加入我的網址</a>` : ""}</div>`;
+  const date = new Date(v.visitedAt);
+  const source = [v.source.browser, v.source.profile, v.source.device].join(" · ");
+  const decoded = displayUrl(v.url);
+  const url = pattern && !pattern.test(decoded) && pattern.test(v.url) ? v.url : decoded;
+  const tag = safe ? "a" : "div";
+  const action = !extension && safe ? `<div class="visit-actions">
+    ${captureButton({ url: safe, title: (v.title || safe).slice(0, 500) }, "整理這個連結", "")}
+    <a class="save-history-link" title="加入我的網址" aria-label="加入我的網址" href="/?captureUrl=${encodeURIComponent(safe)}&amp;captureTitle=${encodeURIComponent(v.title.slice(0, 500))}#bookmark">${icon("bookmark")}</a>
+  </div>` : "";
+  return `<div class="visit-row">
+    <time datetime="${date.toISOString()}" title="${escape(date.toLocaleString("zh-TW", minuteFormat))}">${className === "recent-visit" ? `${date.getMonth()+1}/${date.getDate()}<br>` : ""}${clock.format(date)}</time>
+    <${tag} class="${className}" ${safe ? `href="${escape(safe)}" target="_blank" rel="noopener noreferrer"` : ""}>
+      ${(safe && favicon(safe)) || '<span class="site-icon" aria-hidden="true">—</span>'}
+      <div class="visit-label"><strong title="${escape(label.title)}">${highlight(label.title, pattern)}</strong>
+        ${label.detail ? `<small class="page-clue" title="${escape(label.detail)}">${highlight(label.detail, pattern)}</small>` : ""}
+        <span title="${escape(url)}">${highlight(url, pattern)}</span>
+      </div>
+      <small class="visit-source" title="${escape(source)}">${escape(source)}</small>
+    </${tag}>${action}
+  </div>`;
+}
+function historyGroups() {
+  const q = state.query.trim();
+  const pattern = q ? new RegExp("(" + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "iu") : undefined;
+  const groups = new Map<string, string[]>();
+  for (const visit of visits) {
+    const day = dayLabel(new Date(visit.visitedAt));
+    if (!groups.has(day)) groups.set(day, []);
+    groups.get(day)!.push(visitMarkup(visit, "visit", pattern));
+  }
+  return [...groups].map(([day, rows]) =>
+    `<section class="history-day"><h2>${day}</h2><div class="list">${rows.join("")}</div></section>`,
+  ).join("");
 }
 async function loadRecent(from: number, to: number) {
   const version = generation;
@@ -406,11 +531,12 @@ async function loadRecent(from: number, to: number) {
   recent = data.visits;
   $("recent-list").innerHTML = recent.length
     ? recent.map((v) => visitMarkup(v, "recent-visit")).join("")
-    : '<p class="empty">這段期間還沒有紀錄。</p>';
+    : '<p class="empty">這段期間還沒有紀錄，請切換日期。</p>';
 }
 async function loadSources() {
+  const version = generation;
   const data = await api("/api/sources");
-  $("sources-section").hidden = false;
+  if (version !== generation) return;
   // One row per browser profile; visits and extension time are counts on it.
   const grouped = new Map<
     string,
@@ -427,21 +553,37 @@ async function loadSources() {
     else row.intervals += s.count;
     grouped.set(key, row);
   }
-  $("sources-list").innerHTML = grouped.size
-    ? [...grouped.values()]
-        .map(
-          (s) =>
-            `<div class="source-row"><div><strong>${escape(s.source.browser)} · ${escape(s.source.profile)}</strong><span>${escape(s.source.device)}</span></div><span>${s.visits.toLocaleString()} 筆造訪${s.intervals ? ` · ${s.intervals.toLocaleString()} 段前景時間` : ""}</span></div>`,
-        )
-        .join("")
+  const rows = [...grouped.values()];
+  const visits = rows.reduce((total, row) => total + row.visits, 0);
+  const intervals = rows.reduce((total, row) => total + row.intervals, 0);
+  $("sources-list").innerHTML = rows.length
+    ? rows.map((s) => `<div class="source-row">
+        <div><strong>${escape(s.source.browser)} · ${escape(s.source.profile)}</strong><span>${escape(s.source.device)}</span></div>
+        <span>${s.visits.toLocaleString()} 筆造訪</span><span>${s.intervals.toLocaleString()} 段前景時間</span></div>`).join("") +
+      `<div class="source-row"><strong>合計 ${rows.length} 個來源</strong><strong>${visits.toLocaleString()} 筆造訪</strong><strong>${intervals.toLocaleString()} 段前景時間</strong></div>`
     : '<p class="empty">尚無同步來源，完成一次匯入後會顯示在這裡。</p>';
+}
+async function loadSection(id: string, job: () => Promise<void>) {
+  const version = generation;
+  const target = $(id);
+  target.setAttribute("aria-busy", "true");
+  try {
+    await job();
+  } catch (error) {
+    if (version !== generation) return;
+    target.innerHTML = `<div role="alert">${escape(errorMessage(error))} <button type="button">重新載入</button></div>`;
+    target.querySelector("button")!.onclick = () => void loadSection(id, job);
+  } finally {
+    if (version === generation) target.removeAttribute("aria-busy");
+  }
 }
 async function loadHistory() {
   if (!token) return;
   const version = ++searchGeneration;
   const { from, to } = bounds();
-  $("history-feedback").textContent = "正在搜尋，先前結果尚未更新…";
+  $("history-feedback").textContent = visits.length ? "正在搜尋，先前結果尚未更新…" : "正在搜尋…";
   $("history-list").setAttribute("aria-busy", "true");
+  updatePagination();
   try {
     const data = await api(
       `/api/visits?${new URLSearchParams({ from: String(from), to: String(to), q: state.query, offset: String(state.offset), limit: "200" })}`,
@@ -460,26 +602,36 @@ async function loadHistory() {
   } catch (e) {
     if (version === searchGeneration)
       $("history-feedback").innerHTML =
-        `${escape(errorMessage(e))} 先前結果尚未更新。 <button data-history-retry>重試搜尋</button>`;
+        `${escape(errorMessage(e))}${visits.length ? " 先前結果尚未更新。" : ""} <button data-history-retry>重試搜尋</button>`;
   } finally {
-    if (version === searchGeneration)
+    if (version === searchGeneration) {
       $("history-list").removeAttribute("aria-busy");
+      updatePagination();
+    }
   }
 }
 function renderHistory() {
   $("clear-search").hidden = !state.query;
   $("history-count").textContent =
-    `共 ${totalMatches.toLocaleString()} 筆${state.query ? "符合的" : ""}造訪 · 搜尋涵蓋所選期間全部紀錄`;
+    `共 ${totalMatches.toLocaleString()} 筆${state.query ? "符合的" : ""}造訪`;
   $("history-list").innerHTML = visits.length
-    ? visits.map((v) => visitMarkup(v, "visit")).join("")
-    : `<div class="empty"><h3>${state.query ? "找不到符合的紀錄" : "這段期間還沒有紀錄"}</h3><p>試試其他關鍵字、切換日期，或從擴充功能同步。</p></div>`;
+    ? historyGroups()
+    : `<div class="empty"><h2>${state.query ? "找不到符合的紀錄" : "這段期間還沒有紀錄"}</h2><p>${state.query ? "請改用其他關鍵字或清除搜尋。" : "請切換日期或從擴充功能同步。"}</p></div>`;
   $("page-info").textContent =
     totalMatches && visits.length
       ? `${state.offset + 1}–${Math.min(state.offset + visits.length, totalMatches)} / ${totalMatches.toLocaleString()}`
       : "0 筆";
-  ($("previous") as HTMLButtonElement).disabled = busy || state.offset === 0;
-  ($("next") as HTMLButtonElement).disabled =
-    busy || state.offset + visits.length >= totalMatches;
+  $("history-top").hidden = totalMatches <= 200;
+  $("history-top").querySelector("span")!.textContent = $("page-info").textContent;
+}
+function updatePagination() {
+  const loading = busy || $("history-list").hasAttribute("aria-busy") ||
+    !!$("history-feedback").querySelector("[data-history-retry]");
+  for (const button of $("history-view").querySelectorAll<HTMLButtonElement>("[data-page]")) {
+    button.disabled = loading || (button.dataset.page === "-1"
+      ? state.offset === 0
+      : state.offset + visits.length >= totalMatches);
+  }
 }
 async function run(job: () => Promise<void>, blocking = true) {
   if (busy && blocking) return;
@@ -492,6 +644,7 @@ async function run(job: () => Promise<void>, blocking = true) {
     if (!report && token && authenticated) {
       $("dashboard").classList.remove("is-loading");
       $("dashboard").classList.add("load-failed");
+      $("sources-section").hidden = true;
       message(`${errorMessage(error)} 瀏覽紀錄沒有變動。`, true, refresh);
     } else {
       message(errorMessage(error), true);
@@ -500,12 +653,7 @@ async function run(job: () => Promise<void>, blocking = true) {
   } finally {
     if (blocking) busy = false;
     finish();
-    if (report) {
-      ($("previous") as HTMLButtonElement).disabled =
-        busy || state.offset === 0;
-      ($("next") as HTMLButtonElement).disabled =
-        busy || state.offset + visits.length >= totalMatches;
-    }
+    updatePagination();
   }
 }
 $("app").addEventListener("click", (event) => {
@@ -520,9 +668,11 @@ $("app").addEventListener("click", (event) => {
   ) {
     event.preventDefault();
     navigate((link.dataset.view ?? link.dataset.tabView) as View);
+    if (link.matches(".topbar-search") && authenticated) $("search").focus();
   }
   if (target.closest("[data-history-retry]")) void run(loadHistory, false);
   if (target.closest("#clear-search")) {
+    clearTimeout(searchTimer);
     state.query = "";
     state.offset = 0;
     writeNavigation();
@@ -561,7 +711,10 @@ $("connect-form").addEventListener("submit", (event) => {
       clearDirty($("settings"));
       await status();
     } else {
-      if (token !== entered) knownAccount = "";
+      if (token !== entered) {
+        knownAccount = "";
+        $("account-name").textContent = "";
+      }
       token = entered;
       sessionStorage.setItem("myzilla-token", token);
     }
@@ -594,6 +747,7 @@ for (const type of ["toggle", "sync", "import"])
       await command(type);
       await status();
       if (token) await refresh();
+      else message("");
     });
   });
 document.querySelectorAll<HTMLButtonElement>("[data-days]").forEach((button) =>
@@ -622,6 +776,8 @@ $("search").addEventListener("input", () => {
   searchGeneration++;
   state.query = ($("search") as HTMLInputElement).value;
   state.offset = 0;
+  $("history-list").setAttribute("aria-busy", "true");
+  updatePagination();
   writeNavigation(true);
   searchTimer = setTimeout(
     () =>
@@ -629,17 +785,16 @@ $("search").addEventListener("input", () => {
     250,
   );
 });
-$("previous").addEventListener("click", () => {
-  state.offset = Math.max(0, state.offset - 200);
+$("history-view").addEventListener("click", (event) => {
+  const page = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-page]");
+  if (!page || page.disabled) return;
+  state.offset = Math.max(0, state.offset + Number(page.dataset.page) * 200);
   writeNavigation();
-  void run(loadHistory, false);
-});
-$("next").addEventListener("click", () => {
-  if (state.offset + 200 < totalMatches) {
-    state.offset += 200;
-    writeNavigation();
-    void run(loadHistory, false);
-  }
+  void loadHistory().then(() => {
+    if (state.view !== "history") return;
+    $("history-view").scrollIntoView();
+    $("history-list").focus({ preventScroll: true });
+  });
 });
 const restoreNavigation = async () => {
   if (restoring || location.href === renderedURL) return;
@@ -651,14 +806,15 @@ const restoreNavigation = async () => {
   }
   clearDirty($("app"));
   clearTimeout(searchTimer);
+  const searching = $("history-list").hasAttribute("aria-busy");
   const old = state;
   state = readNavigation(new URL(location.href), extension);
   applyNavigation();
   if (old.days !== state.days)
-    void refresh().catch((error) => message(errorMessage(error), true));
+    void run(refresh, false);
   else {
     render();
-    if (old.query !== state.query || old.offset !== state.offset)
+    if (searching || old.query !== state.query || old.offset !== state.offset)
       void loadHistory().catch((error) => message(errorMessage(error), true));
   }
   restoring = false;

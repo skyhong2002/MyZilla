@@ -173,13 +173,14 @@ try {
     path: "data/myzilla-community-desktop.png",
     fullPage: true,
   });
+  // On phones the menu sheet holds the account controls and every destination.
+  await guest.getByRole("button", { name: "選單", exact: true }).click();
   await guest.getByRole("button", { name: "登出", exact: true }).click();
   await guest.locator('[data-form="login"]').waitFor();
   await submit(guest, "login", { handle: "friend-test", password }, "登入");
-  await guest.getByRole("heading", { name: /Friend fixture 的空間/ }).waitFor();
-  // Phones open the primary navigation from the header menu first.
+  await guest.getByRole("heading", { name: "帳號與朋友", exact: true }).waitFor();
   await guest.getByRole("button", { name: "選單", exact: true }).click();
-  await guest.getByRole("link", { name: "瀏覽回顧", exact: true }).click();
+  await guest.getByRole("link", { name: "總覽", exact: true }).click();
   await guest.waitForFunction(
     () => document.querySelector("#visits-stat")?.textContent === "1",
   );

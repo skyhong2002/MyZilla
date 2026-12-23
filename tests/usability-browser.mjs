@@ -110,7 +110,7 @@ try {
     );
     if (path === "/") {
       await page
-        .locator("aside")
+        .locator("#primary-nav")
         .getByRole("link", { name: "我的電影", exact: true })
         .click();
       await expect(
@@ -133,7 +133,10 @@ try {
   for (const path of ["/", "/community.html", "/dashboard.html"]) {
     await invalid.goto(base + path);
     await expect(
-      invalid.locator('[data-form="unlock"],[data-form="login"],#connect-form'),
+      invalid
+        .locator('[data-form="unlock"],[data-form="login"],#connect-form')
+        .filter({ visible: true })
+        .first(),
     ).toBeVisible();
   }
   await invalid.close();
@@ -141,8 +144,9 @@ try {
   await expect(
     page.getByRole("heading", { name: item.title, exact: true }),
   ).toBeVisible();
-  await expect(page.locator("[data-action=previous]")).toBeDisabled();
-  await expect(page.locator("[data-action=next]")).toBeDisabled();
+  // One page of results needs no pager.
+  await expect(page.locator("[data-action=previous]")).toHaveCount(0);
+  await expect(page.locator("[data-action=next]")).toHaveCount(0);
   await page.keyboard.press("/");
   await expect(page.locator("#find-query")).toBeFocused();
   await page.locator("#find-query").fill("不存在");
@@ -234,7 +238,7 @@ try {
   await page.locator(".ux-confirm [data-confirm]").click();
   await page.getByRole("button", { name: "關閉通知", exact: true }).click();
   await page
-    .locator("aside")
+    .locator("#primary-nav")
     .getByRole("link", { name: "匯入與工具", exact: true })
     .click();
   await page.getByRole("button", { name: "復原收藏", exact: true }).click();
@@ -292,11 +296,12 @@ try {
   await page.getByRole("button", { name: "刪除", exact: true }).click();
   await page.locator(".ux-confirm [data-confirm]").click();
   await expect(page.locator(".item")).toHaveCount(20);
-  await expect(page.locator("[data-action=previous]")).toBeDisabled();
-  await expect(page.locator("[data-action=next]")).toBeDisabled();
+  // One page of results needs no pager.
+  await expect(page.locator("[data-action=previous]")).toHaveCount(0);
+  await expect(page.locator("[data-action=next]")).toHaveCount(0);
   // Browser Back must not discard a draft.
   await page
-    .locator("aside")
+    .locator("#primary-nav")
     .getByRole("link", { name: "我的電影", exact: true })
     .click();
   await page.getByRole("button", { name: "新增電影", exact: true }).click();

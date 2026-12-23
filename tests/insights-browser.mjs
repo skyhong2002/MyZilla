@@ -80,7 +80,7 @@ try {
   await page.locator("#token").fill(token);
   await page.getByRole("button", { name: "解鎖回顧", exact: true }).click();
   await page.locator("#personal-overview h2").waitFor();
-  await page.locator('.page-nav [data-view="recap"]').click();
+  await page.locator('.app-nav [data-view="recap"]').click();
   await page.locator("#dwell-threshold").waitFor();
   assert.notEqual(
     await page.locator("#estimated-stat").innerText(),
@@ -112,7 +112,7 @@ try {
     false,
   );
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.locator('.page-nav [data-view="overview"]').click();
+  await page.locator('.app-nav [data-view="overview"]').click();
   assert.equal(await page.locator("#time-stat").innerText(), "尚未記錄");
   await page.getByRole("link", { name: "展開五個面向 →", exact: true }).click();
   for (const id of ["map", "paths", "changes", "pairs", "long", "map"]) {

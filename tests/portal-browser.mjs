@@ -64,7 +64,12 @@ try {
   await page
     .getByRole("heading", { name: "研究書籤 <img src=x>", exact: true })
     .waitFor();
-  await page.getByRole("button", { name: "開啟網址 ↗", exact: true }).click();
+  // Opening from the title goes straight to the site and is still counted.
+  const opened = page.waitForEvent("popup");
+  await page
+    .getByRole("link", { name: "研究書籤 <img src=x>", exact: true })
+    .click();
+  await (await opened).close();
   await page.getByText("1 次開啟", { exact: false }).waitFor();
   await page.locator(".more-menu summary").first().click();
   await page.getByRole("button", { name: "建立分享連結", exact: true }).click();
@@ -102,11 +107,14 @@ try {
     .getByText("1 人收藏此片 · 1 人評分 · 平均 9/10", { exact: true })
     .waitFor();
   await dialog.getByRole("button", { name: "關閉", exact: true }).click();
+  await page.getByRole("link", { name: "搜尋記錄", exact: true }).click();
   await page
     .locator('[data-form="search"] [name="query"]')
     .fill("fixture only");
   await page.getByRole("button", { name: "搜尋並記錄", exact: true }).click();
-  await page.getByText("fixture only", { exact: true }).waitFor();
+  await page
+    .getByRole("heading", { name: "fixture only", exact: true })
+    .waitFor();
   await page.getByRole("button", { name: "再次搜尋", exact: true }).click();
   await page.getByText(/Google · 2 次/).waitFor();
   await page.getByRole("link", { name: "匯入與工具", exact: true }).click();
@@ -156,8 +164,8 @@ try {
     fullPage: true,
   });
   await page
-    .locator(".quick-nav")
-    .getByRole("link", { name: "我的心情", exact: true })
+    .locator(".section-tabs")
+    .getByRole("link", { name: "心情", exact: true })
     .click();
   await page.getByRole("button", { name: "新增心情", exact: true }).click();
   await dialog.locator('[name="title"]').fill("今天的心情");

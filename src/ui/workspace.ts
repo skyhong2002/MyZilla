@@ -1,5 +1,11 @@
 import { pageLabel, recentPages } from "../shared/page-label";
-import { minuteFormat, displayUrl } from "./format";
+import {
+  dayLabel,
+  displayUrl,
+  minuteFormat,
+  recentTime,
+  shortUrl,
+} from "./format";
 import { favicon } from "./favicons";
 import { icon } from "./icons";
 import { webUrl } from "../shared/model";
@@ -20,7 +26,6 @@ import {
   clearDirty,
 } from "./ux";
 const prefix = "/api/curation/collections/";
-const date = (n: number) => new Date(n).toLocaleDateString("zh-TW");
 const end = () => Math.ceil(Date.now() / 86400000) * 86400000;
 const href = (kind: string, values: Record<string, string> = {}) =>
   `/?${new URLSearchParams(values)}#${kind}`;
@@ -32,23 +37,43 @@ const pager = (
   kind: string,
   p: URLSearchParams,
 ) =>
-  `<div class="pagination">${offset ? `<a class="button" href="${esc(href(kind, { ...Object.fromEntries(p), offset: String(Math.max(0, offset - 20)) }))}">上一頁</a>` : ""}<span>${total ? offset + 1 : 0}–${Math.min(offset + 20, total)} / ${total}</span>${offset + 20 < total ? `<a class="button" href="${esc(href(kind, { ...Object.fromEntries(p), offset: String(offset + 20) }))}">下一頁</a>` : ""}</div>`;
+  total <= 20 && !offset
+    ? ""
+    : `<div class="pagination">${offset ? `<a class="button" href="${esc(href(kind, { ...Object.fromEntries(p), offset: String(Math.max(0, offset - 20)) }))}">上一頁</a>` : ""}<span>${total ? offset + 1 : 0}–${Math.min(offset + 20, total)} / ${total}</span>${offset + 20 < total ? `<a class="button" href="${esc(href(kind, { ...Object.fromEntries(p), offset: String(offset + 20) }))}">下一頁</a>` : ""}</div>`;
+const pageHead = (title: string, text = "", actions = "") =>
+  `<div class="page-head"><div><h1>${title}</h1>${text ? `<p>${text}</p>` : ""}</div>${actions ? `<div class="actions">${actions}</div>` : ""}</div>`;
+// Who can see a collection, in the words used across the app.
+const audienceLabel = (v: any) =>
+  v.role === "editor"
+    ? ["users", "共同編輯"]
+    : v.role === "reader"
+      ? ["users", `${v.owner} 分享`]
+      : v.visibility === "friends"
+        ? ["users", "朋友可見"]
+        : ["lock", "私人選集"];
+const audienceBadge = (v: any) => {
+  const [name, label] = audienceLabel(v);
+  return `<span class="visibility ${name === "lock" ? "private" : "shared"}">${icon(name as "lock" | "users")}${esc(label)}</span>`;
+};
 const card = (v: any) =>
   v.archived
-    ? `<article class="collection-card"><h3>${esc(v.title)}</h3><p>${v.count} 個連結 · 已封存</p>${action("restore-collection", "復原為私人選集", v.id)}</article>`
-    : `<a class="collection-card" href="${href("collections", { collection: v.id })}"><div class="collection-meta"><span class="icon-tile">${icon(v.role === "editor" ? "users" : "layers")}</span><small>${v.role === "editor" ? "共同編輯" : v.role === "reader" ? esc(v.owner) + " 分享" : v.visibility === "friends" ? "朋友可見" : "私人選集"}</small></div><h3>${esc(v.title)}</h3><p>${esc(v.description || "把值得留下的連結放在一起。")}</p><span>${v.count} 個連結 · ${date(v.updated)}</span><p>${v.tags.map((t: string) => `<span class="tag">${esc(t)}</span>`).join("")}</p></a>`;
+    ? `<article class="collection-card archived"><h2>${esc(v.title)}</h2><p>${v.count} 個連結 · 已封存</p>${action("restore-collection", "復原為私人選集", v.id)}</article>`
+    : `<a class="collection-card" href="${href("collections", { collection: v.id })}"><span class="collection-count"><b>${v.count}</b> 個連結</span><h2>${esc(v.title)}</h2><p>${esc(v.description || "把值得留下的連結放在一起。")}</p>${v.tags.length ? `<span class="tags">${v.tags.map((t: string) => `<span class="tag">${esc(t)}</span>`).join("")}</span>` : ""}<span class="collection-foot">${audienceBadge(v)}<small>${dayLabel(v.updated)}更新</small></span></a>`;
+// The same collection as one line, for the home page.
+const collectionRow = (v: any) =>
+  `<a class="mini-row" href="${href("collections", { collection: v.id })}"><strong>${esc(v.title)}</strong><small>${v.count} 個連結 · ${esc(audienceLabel(v)[1])}</small></a>`;
 export async function hydrateHome(api: Api, valid: () => boolean) {
   const target = document.querySelector<HTMLElement>("[data-home-insights]");
   if (!target) return;
   try {
     const data = await api(`/api/insights?from=0&to=${end()}&limit=3`);
     if (!valid() || !target.isConnected) return;
-    target.innerHTML = `<div class="workspace-grid">${
+    target.innerHTML = `<div class="topic-rows">${
       data.topics
         ?.filter((t: any) => t.mode !== "work")
         .map(
           (t: any) =>
-            `<article class="topic-preview"><div class="topic-meta"><span class="icon-tile">${icon("compass")}</span><small>${t.days} 個活躍日 · ${t.months} 個月</small></div><h3>${esc(t.label)}</h3><p>${t.pages} 個不同頁面，來自 ${t.sites} 個網站。</p>${topicLink(t.id, t.label)}</article>`,
+            `<article class="topic-preview"><h3>${esc(t.label)}</h3><p>${t.days} 個活躍日，${t.pages} 個頁面，來自 ${t.sites} 個網站</p>${topicLink(t.id, t.label)}</article>`,
         )
         .join("") ||
       '<p class="empty">更多不同日期的內容累積後，這裡會出現主題。<a href="/dashboard.html#history">先從歷史挑選 →</a></p>'
@@ -57,7 +82,7 @@ export async function hydrateHome(api: Api, valid: () => boolean) {
     if (revisit && pageLabel(revisit).specific)
       target.insertAdjacentHTML(
         "beforeend",
-        `<article class="home-lens revisit-lens"><div class="lens-label">${icon("undo")}值得再打開</div><h3><a href="${esc(revisit.url)}" target="_blank" rel="noopener noreferrer">${esc(revisit.title || revisit.url)}</a></h3><p>曾在 ${revisit.months} 個月份、${revisit.days} 個不同日期回訪。</p><div class="actions">${captureButton(revisit, "放進選集")}<a href="${esc(revisit.url)}" target="_blank" rel="noopener noreferrer">再次開啟 →</a></div></article>`,
+        `<article class="revisit"><h3>值得再打開</h3><p><a href="${esc(revisit.url)}" target="_blank" rel="noopener noreferrer">${esc(revisit.title || revisit.url)}</a></p><p class="note">曾在 ${revisit.months} 個月份、${revisit.days} 個不同日期回訪。</p>${captureButton(revisit, "放進選集")}</article>`,
       );
   } catch (e) {
     if (valid() && target.isConnected)
@@ -72,7 +97,7 @@ function homeDigest(d: any) {
       month: "numeric",
       day: "numeric",
     });
-  return `<section class="workspace-section home-digest"><div class="heading"><h2>${icon("spark")}本週回顧</h2><a href="/dashboard.html#overview">看完整回顧與依據 →</a></div><div class="home-digest-card"><small>${day(d.from)}—${day(d.to - 1)} · AI 依標題與網址整理</small><p class="home-digest-headline">${esc(d.headline)}</p><ul>${d.observations.map((o: any) => `<li>${esc(o.title)}</li>`).join("")}</ul>${d.threads.length ? `<p class="home-digest-threads"><strong>值得繼續：</strong>${d.threads.map((t: any) => esc(t.title)).join("、")}</p>` : ""}</div></section>`;
+  return `<section class="home-digest"><h2>${icon("spark")}本週回顧</h2><p class="home-digest-headline">${esc(d.headline)}</p><ul>${d.observations.map((o: any) => `<li>${esc(o.title)}</li>`).join("")}</ul>${d.threads.length ? `<p class="home-digest-threads"><strong>值得繼續</strong>${d.threads.map((t: any) => esc(t.title)).join("、")}</p>` : ""}<p class="note">${day(d.from)}–${day(d.to - 1)}，AI 依標題與網址整理</p><a class="button" href="/dashboard.html#overview">看完整回顧與依據</a></section>`;
 }
 export async function loadWorkspace(kind: string, api: Api) {
   const p = new URL(location.href).searchParams,
@@ -129,8 +154,9 @@ export async function loadWorkspace(kind: string, api: Api) {
 }
 export function workspace(kind: string, data: any) {
   const p = new URL(location.href).searchParams;
+  const q = () => p.get("q") ?? "";
   const search = (placeholder: string) =>
-    `<form data-workspace-form="search" class="workspace-search"><label>搜尋<input name="q" type="search" maxlength="2000" value="${esc(p.get("q") ?? "")}" placeholder="${placeholder}"></label><button>搜尋</button></form>`;
+    `<form data-workspace-form="search" class="workspace-search"><label><span class="sr-only">搜尋</span><input name="q" type="search" maxlength="2000" value="${esc(p.get("q") ?? "")}" placeholder="${placeholder}"></label><button>搜尋</button></form>`;
   if (kind === "home") {
     const { pages: recent, groups } = recentPages<any>(
       data.recent?.visits ?? [],
@@ -148,65 +174,118 @@ export function workspace(kind: string, data: any) {
           )
           .join("")}</div>`
       : "";
-    return `<div data-workspace class="daily-home"><div class="workspace-intro"><span class="eyebrow">${esc(new Date().toLocaleDateString("zh-TW", { month: "long", day: "numeric", weekday: "long" }))}</span><h1>今天，從這裡開始。</h1><p>找回看過的頁面、打開常用的網站，或用任一個搜尋網站開始。</p><form class="home-search" data-workspace-form="home-search"><label><span class="sr-only">搜尋關鍵字</span><input name="q" type="search" required maxlength="2000" placeholder="找一篇看過的文章，或開始新的搜尋…"></label><label class="search-destination"><span class="sr-only">搜尋範圍</span><select name="where"><option value="history">我的瀏覽紀錄</option><optgroup label="搜尋網站">${Object.entries(engines).map(([id, value]) => `<option value="${id}">${esc(value.label)}</option>`).join("")}</optgroup></select></label><button class="primary">${icon("search")}搜尋</button></form></div>
+    const section = (title: string, link: string, body: string, extra = "") =>
+      `<section class="home-section ${extra}"><div class="heading"><h2>${title}</h2>${link}</div>${body}</section>`;
+    const shortcuts = data.bookmarks?.items.length
+      ? `<div class="shortcut-grid">${data.bookmarks.items
+          .slice(0, 8)
+          .map(
+            (v: any) =>
+              `<button type="button" class="launch-tile" data-action="open" data-id="${v.id}" title="${esc(shortUrl(v.url))}">${favicon(v.url, true)}<strong>${esc(v.title)}</strong></button>`,
+          )
+          .join("")}</div>`
+      : `<a class="empty shortcut-empty" href="/#bookmark"><strong>把每天會用的網站放在這裡</strong><span>從「我的網址」新增收藏，常開的會排在前面。</span></a>`;
+    const resume = recent.length
+      ? `<div class="list">${recent
+          .map(
+            (v: any) =>
+              `<article class="resume-card"><div><h3><a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">${esc(pageLabel(v).title)}</a></h3><span class="resume-domain">${favicon(v.url)}<span class="resume-host">${esc(new URL(v.url).hostname.replace(/^www\./, ""))}</span><time datetime="${new Date(v.visitedAt).toISOString()}">${recentTime(v.visitedAt)}</time></span></div><div class="actions">${captureButton(v, "整理這個連結", "整理")}<a class="button save-shortcut" aria-label="加入我的網址" title="加入我的網址" href="/?captureUrl=${encodeURIComponent(v.url)}&captureTitle=${encodeURIComponent((v.title || v.url).slice(0, 500))}#bookmark">${icon("bookmark")}<span>收藏</span></a></div></article>`,
+          )
+          .join("")}</div>`
+      : groups.length
+        ? '<p class="empty">最近的紀錄沒有具體內容標題，可展開下方清單查看網址線索。</p>'
+        : '<div class="empty"><p>同步瀏覽紀錄後，可以從這裡接著看。</p><a class="button" href="/dashboard.html#settings">設定同步</a></div>';
+    const inbox = data.inbox?.items.length
+      ? `<div class="mini-list">${data.inbox.items
+          .slice(0, 3)
+          .map(
+            (v: any) =>
+              `<div class="mini-row with-action"><strong>${esc(v.title)}</strong>${captureButton(v, "放進選集", "整理")}</div>`,
+          )
+          .join("")}</div>`
+      : '<p class="note">隨手留下的連結會在這裡，想整理時再回來。</p>';
+    const own = data.collections?.items.length
+      ? `<div class="mini-list">${data.collections.items.slice(0, 3).map(collectionRow).join("")}</div>`
+      : `<p class="note">有幾篇想放在一起？為它們建立一份選集。</p>${action("create", "建立主題選集")}`;
+    const friends = data.friends?.items.length
+      ? `<div class="mini-list">${data.friends.items.slice(0, 3).map(collectionRow).join("")}</div>`
+      : '<p class="note">朋友主動分享的選集會出現在這裡。<a href="/community.html#friends">找朋友一起整理</a></p>';
+    return `<div data-workspace class="daily-home"><div class="home-top"><h1>今天<small>${esc(new Date().toLocaleDateString("zh-TW", { month: "long", day: "numeric", weekday: "long" }))}</small></h1><form class="home-search" data-workspace-form="home-search"><label><span class="sr-only">搜尋關鍵字</span><input name="q" type="search" required maxlength="2000" placeholder="找一篇看過的文章，或開始新的搜尋"></label><label class="search-destination"><span class="sr-only">搜尋範圍</span><select name="where"><option value="history">我的瀏覽紀錄</option><optgroup label="搜尋網站">${Object.entries(engines)
+      .map(
+        ([id, value]) => `<option value="${id}">${esc(value.label)}</option>`,
+      )
+      .join(
+        "",
+      )}</optgroup></select></label><button class="primary">${icon("search")}<span>搜尋</span></button></form></div>
     ${data.failed ? `<p role="alert">部分內容尚未讀取。${action("retry", "重試")}</p>` : ""}
-    ${homeDigest(data.digest)}
-    <section class="workspace-section daily-shortcuts"><div class="heading"><h2>${icon("bookmark")}常用收藏</h2><a href="/#bookmark">管理我的網址 →</a></div><div class="shortcut-grid">${
-      data.bookmarks?.items
-        .slice(0, 8)
-        .map(
-          (v: any) =>
-            `<button type="button" class="launch-tile" data-action="open" data-id="${v.id}">${favicon(v.url, true)}<strong>${esc(v.title)}</strong><small>${esc(new URL(v.url).hostname)}</small></button>`,
-        )
-        .join("") ||
-      `<a class="shortcut-empty" href="/#bookmark"><span class="icon-tile">${icon("plus")}</span><span><strong>把每天會用的網站放在這裡</strong><small>從「我的網址」新增收藏，常開的會排在前面。</small></span></a>`
-    }</div></section>
-    <section class="workspace-section"><div class="heading"><h2>${icon("clock")}接著上次看</h2><a href="/dashboard.html#history">全部瀏覽紀錄 →</a></div><div class="resume-grid">${recent.map((v: any) => `<article class="resume-card"><span class="resume-domain">${favicon(v.url)}<span class="resume-host">${esc(new URL(v.url).hostname)}</span><time datetime="${new Date(v.visitedAt).toISOString()}">${date(v.visitedAt)}</time></span><h3><a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">${esc(pageLabel(v).title)}</a></h3><div class="actions">${captureButton(v, "整理這個連結")}<a class="save-shortcut" href="/?captureUrl=${encodeURIComponent(v.url)}&captureTitle=${encodeURIComponent((v.title || v.url).slice(0, 500))}#bookmark">${icon("bookmark")}加入我的網址</a></div></article>`).join("") || (groups.length ? '<p class="empty">最近的紀錄沒有具體內容標題，可展開下方清單查看網址線索。</p>' : '<p class="empty">同步瀏覽紀錄後，可以從這裡接著看。<a href="/dashboard.html#settings">設定同步 →</a></p>')}</div>${groupedHistory}</section>
-    
-    <section class="workspace-section"><div class="heading"><h2>${icon("compass")}持續關注的線索</h2><a href="/dashboard.html#insights">全部洞察 →</a></div><div data-home-insights aria-label="關注線索"><p class="note">關注線索整理中；你可以先使用上方的入口。</p></div></section>
-    <section class="workspace-section"><div class="heading"><h2>${icon("layers")}繼續整理</h2><a href="/#collections">所有選集 →</a></div><div class="workspace-grid">${data.collections?.items.slice(0, 3).map(card).join("") || `<div class="home-empty"><span class="icon-tile">${icon("layers")}</span><p>有幾篇想放在一起？為它們建立一份選集。</p>${action("create", "建立主題選集")}</div>`}</div></section>
-    <section class="workspace-section"><div class="heading"><h2>${icon("inbox")}待整理 <small>${data.inbox?.total ?? 0}</small></h2><div class="actions">${action("paste", "加入連結")}<a href="/#inbox">全部待整理 →</a></div></div>${
-      data.inbox?.items
-        .slice(0, 3)
-        .map(
-          (v: any) =>
-            `<div class="workspace-row"><strong>${esc(v.title)}</strong>${captureButton(v, "放進選集")}</div>`,
-        )
-        .join("") || "<p>隨手留下的連結會在這裡，想整理時再回來。</p>"
-    }</section>
-    <section class="workspace-section"><div class="heading"><h2>${icon("users")}朋友正在分享</h2><a href="/?audience=friends#collections">探索朋友選集 →</a></div><div class="workspace-grid">${data.friends?.items.slice(0, 3).map(card).join("") || '<p>朋友主動分享的選集會出現在這裡。<a href="/community.html#friends">找朋友一起整理 →</a></p>'}</div></section></div>`;
+    <div class="home-columns"><div class="home-main">${section("常用收藏", '<a href="/#bookmark">管理</a>', shortcuts)}${section("接著上次看", '<a href="/dashboard.html#history">全部歷史</a>', resume + groupedHistory)}</div>
+    <div class="home-aside">${homeDigest(data.digest)}${section(`待整理${data.inbox?.total ? ` <small>${data.inbox.total}</small>` : ""}`, '<a href="/#inbox">全部</a>', inbox + `<div class="home-more">${action("paste", "加入連結")}</div>`)}${section("繼續整理", '<a href="/#collections">所有選集</a>', own)}${section("朋友正在分享", '<a href="/?audience=friends#collections">探索</a>', friends)}</div></div>
+    ${section("持續關注的線索", '<a href="/dashboard.html#insights">全部洞察</a>', '<div data-home-insights aria-label="關注線索"><p class="note">正在整理關注線索，可以先使用上方的入口。</p></div>')}</div>`;
   }
-  if (kind === "inbox")
-    return `<div data-workspace><div class="heading"><h1>${data.evidence ? esc(p.get("topicName") || "主題") + "：挑選頁面" : "待整理"}</h1>${action("paste", "加入連結")}</div><p>${data.evidence ? "依據你的瀏覽紀錄整理。勾選值得留下的頁面，再加入待整理或選集。" : "先留下，再決定如何整理。略過與保留都不會刪除原始瀏覽紀錄。"}</p>${
-      !data.evidence
-        ? `<nav class="workspace-tabs" aria-label="整理狀態">${[
-            ["pending", "待整理"],
+  if (kind === "inbox") {
+    const status = p.get("status") ?? "pending";
+    const row = (v: any, i: number) =>
+      `<article class="workspace-item"><label class="check"><input type="checkbox" data-pick="${i}"><span class="sr-only">選取 ${esc(v.title)}</span></label><div class="item-body"><h2><a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">${esc(pageLabel(v).title)}</a></h2>${pageLabel(v).detail ? `<p class="page-clue">${esc(pageLabel(v).detail)}</p>` : ""}<p class="item-url" title="${esc(displayUrl(v.url))}">${esc(shortUrl(v.url))} · ${data.evidence ? `${v.days ?? 1} 個日期，最近 ${dayLabel(v.last ?? v.at ?? Date.now())}` : dayLabel(v.created)}</p>${v.note ? `<p class="notes">${esc(v.note)}</p>` : ""}</div><div class="actions">${captureButton(v, "放進選集")}${!data.evidence ? (v.status === "pending" ? action("keep", "先保留", v.id) + action("dismiss", "略過", v.id) : action("restore", "回到待整理", v.id)) : ""}</div></article>`;
+    const blank = data.evidence
+      ? '<div class="empty"><p>這個主題在目前期間沒有頁面。</p><a class="button" href="/dashboard.html#insights">回到洞察</a></div>'
+      : q()
+        ? `<div class="empty"><h2>找不到符合「${esc(q())}」的連結</h2><a class="button" href="${href("inbox", { status })}">清除搜尋</a></div>`
+        : status === "pending"
+          ? '<div class="empty"><h2>都整理好了</h2><p>從瀏覽歷史挑選頁面，或直接加入連結。</p><a class="button" href="/dashboard.html#history">從瀏覽歷史挑選</a></div>'
+          : `<p class="empty">${status === "kept" ? "先保留的連結會放在這裡。" : "略過的連結會放在這裡，可以隨時移回待整理。"}</p>`;
+    return `<div data-workspace>${
+      data.evidence
+        ? `<a class="back-link" href="/dashboard.html#insights">← 回到洞察</a>`
+        : ""
+    }${pageHead(data.evidence ? esc(p.get("topicName") || "主題") + "：挑選頁面" : "待整理", data.evidence ? "依據你的瀏覽紀錄整理。勾選值得留下的頁面，再加入待整理或選集。" : "先留下，再決定如何整理。略過與保留都不會刪除原始瀏覽紀錄。", action("paste", "加入連結", "", 'class="primary"'))}${
+      data.evidence
+        ? ""
+        : `<div class="tab-bar-row"><nav class="workspace-tabs" aria-label="整理狀態">${[
+            ["pending", "待處理"],
             ["kept", "已保留"],
             ["dismissed", "已略過"],
           ]
             .map(
-              ([status, label]) =>
-                `<a href="${href("inbox", { status })}" ${status === (p.get("status") ?? "pending") ? 'aria-current="page"' : ""}>${label}</a>`,
+              ([id, label]) =>
+                `<a href="${href("inbox", { status: id })}" ${id === status ? 'aria-current="page"' : ""}>${label}</a>`,
             )
-            .join("")}</nav>${search("標題、網址或筆記")}`
-        : `<a href="/dashboard.html#insights">回到洞察 →</a>`
-    }<div class="selection-bar"><label class="check"><input type="checkbox" data-select-all>本頁全選</label>${action("collect-selected", "整理已選頁面")}<span data-selection-count>尚未選取</span></div>${data.items.map((v: any, i: number) => `<article class="workspace-item"><label class="check"><input type="checkbox" data-pick="${i}"><span class="sr-only">選取 ${esc(v.title)}</span></label><div><h2><a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">${esc(pageLabel(v).title)}</a></h2>${pageLabel(v).detail ? `<p class="page-clue">${esc(pageLabel(v).detail)}</p>` : ""}<p class="item-url">${esc(displayUrl(v.url))}</p>${v.note ? `<p>${esc(v.note)}</p>` : ""}<small>${data.evidence ? `${v.days ?? 1} 個日期 · 最近 ${date(v.last ?? v.at ?? Date.now())}` : date(v.created)}</small><div class="actions">${captureButton(v, "放進選集")}${!data.evidence ? (v.status === "pending" ? action("keep", "先保留", v.id) + action("dismiss", "略過", v.id) : action("restore", "回到待整理", v.id)) : ""}</div></div></article>`).join("") || '<p class="empty">這裡還沒有內容。<a href="/dashboard.html#history">從瀏覽歷史挑選</a>，或直接加入連結。</p>'}${pager(data.offset, data.total, kind, p)}</div>`;
+            .join("")}</nav>${search("標題、網址或筆記")}</div>`
+    }${data.items.length ? `<div class="list"><div class="selection-bar"><label class="check"><input type="checkbox" data-select-all>本頁全選</label><span data-selection-count>尚未選取</span>${action("collect-selected", "整理已選頁面")}</div>${data.items.map(row).join("")}</div>` : blank}${pager(data.offset, data.total, kind, p)}</div>`;
+  }
   if (data.detail) {
     const d = data.detail,
       editable = d.role !== "reader",
       owner = d.role === "owner";
-    return `<div data-workspace><a href="/#collections">← 所有選集</a><div class="workspace-intro"><small>${owner ? "我的選集" : esc(d.owner) + " 的選集"} · ${d.visibility === "friends" ? "朋友可見" : "私人／指定共同編輯者可見"}</small><h1>${esc(d.title)}</h1><p class="notes">${esc(d.description)}</p><p>${d.tags.map((t: string) => `<span class="tag">${esc(t)}</span>`).join("")}</p><div class="actions">${editable ? action("paste", "加入連結") + `<a href="/#inbox">從待整理挑選 →</a>` : ""}${owner ? action("settings", "編輯介紹與權限") + action("share", "預覽與分享") + action("archive", "封存選集") : d.role === "editor" ? action("leave", "退出共同編輯") : ""}</div></div><p>${d.items.length} 個連結${editable ? " · 用上移／下移安排閱讀順序" : ""}</p>${d.items.map((v: any, i: number) => `<article class="workspace-item"><span class="item-number">${i + 1}</span><div><h2><a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">${esc(pageLabel(v).title)}</a></h2>${pageLabel(v).detail ? `<p class="page-clue">${esc(pageLabel(v).detail)}</p>` : ""}<p class="item-url">${esc(displayUrl(v.url))}</p><p class="notes">${esc(v.note || "尚未寫下推薦理由。")}</p><div class="actions">${editable ? action("edit-item", "寫推薦理由", v.id) + action("up", "上移", v.id, i === 0 ? "disabled" : "") + action("down", "下移", v.id, i === d.items.length - 1 ? "disabled" : "") + action("remove-item", "移出選集", v.id) : captureButton(v, "留到我的整理")}</div></div></article>`).join("") || '<p class="empty">從歷史、洞察或待整理挑選頁面，放進這份選集。</p>'}${
-      owner
-        ? `<section class="workspace-section"><h2>一起整理</h2><p>指定朋友能查看、加入、編排連結及修改推薦理由；只有你能發布分享快照。</p>${d.members.map((m: any) => `<div class="workspace-row"><span>${esc(m.name)} · @${esc(m.handle)}</span>${action("remove-member", "取消共同編輯", m.id)}</div>`).join("")}<form data-workspace-form="member"><label>邀請朋友<select name="account" required><option value="">選擇已接受的朋友</option>${data.friends
-            .filter((f: any) => !d.members.some((m: any) => m.id === f.id))
-            .map((f: any) => `<option value="${f.id}">${esc(f.name)}</option>`)
-            .join(
-              "",
-            )}</select></label><button>允許共同編輯</button></form><a href="/community.html#friends">管理朋友 →</a></section><section class="workspace-section"><h2>已發布的分享</h2><p>每個連結保留發布當下的內容。修改選集或改回私人不會更新舊快照，可在此撤銷。</p>${d.shares.map((s: any) => `<div class="workspace-row"><span>${date(s.created)} 發布 · ${date(s.expires)} 到期</span>${action("revoke", "撤銷連結", s.id)}</div>`).join("") || "<p>尚未建立分享連結。</p>"}</section>`
-        : ""
-    }</div>`;
+    const entry = (v: any, i: number) =>
+      `<article class="workspace-item"><span class="item-number" aria-hidden="true">${i + 1}</span><div class="item-body"><h2><a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">${esc(pageLabel(v).title)}</a></h2>${pageLabel(v).detail ? `<p class="page-clue">${esc(pageLabel(v).detail)}</p>` : ""}<p class="item-url" title="${esc(displayUrl(v.url))}">${esc(shortUrl(v.url))}</p>${v.note ? `<p class="recommendation">${esc(v.note)}</p>` : editable ? '<p class="note">尚未寫下推薦理由。</p>' : ""}</div><div class="actions">${
+        editable
+          ? `${action("edit-item", "寫推薦理由", v.id)}<span class="order-buttons">${action("up", `${icon("up")}<span class="sr-only">上移</span>`, v.id, `title="上移" ${i === 0 ? "disabled" : ""}`)}${action("down", `${icon("down")}<span class="sr-only">下移</span>`, v.id, `title="下移" ${i === d.items.length - 1 ? "disabled" : ""}`)}</span>${action("remove-item", `${icon("trash")}<span class="sr-only">移出選集</span>`, v.id, 'title="移出選集"')}`
+          : captureButton(v, "留到我的整理")
+      }</div></article>`;
+    const side = owner
+      ? `<aside class="collection-side" aria-label="權限與分享"><section><h2>一起整理</h2><p class="note">共同編輯的朋友能加入、編排連結及修改推薦理由；只有你能發布分享。</p>${d.members.map((m: any) => `<div class="mini-row with-action"><span><strong>${esc(m.name)}</strong><small>@${esc(m.handle)}</small></span>${action("remove-member", "取消共同編輯", m.id)}</div>`).join("")}<form data-workspace-form="member"><label>邀請朋友<select name="account" required><option value="">選擇已接受的朋友</option>${data.friends
+          .filter((f: any) => !d.members.some((m: any) => m.id === f.id))
+          .map((f: any) => `<option value="${f.id}">${esc(f.name)}</option>`)
+          .join(
+            "",
+          )}</select></label><button>允許共同編輯</button></form><a href="/community.html#friends">管理朋友</a></section><section><h2>已發布的分享</h2><p class="note">每個連結保留發布當下的內容。之後的修改不會更新舊連結，可在此撤銷。</p>${d.shares.map((s: any) => `<div class="mini-row with-action"><span><strong>${dayLabel(s.created)}發布</strong><small>${dayLabel(s.expires)}到期</small></span>${action("revoke", "撤銷連結", s.id)}</div>`).join("") || "<p>尚未建立分享連結。</p>"}</section></aside>`
+      : "";
+    return `<div data-workspace><a class="back-link" href="/#collections">← 所有選集</a>${pageHead(
+      esc(d.title),
+      "",
+      `${owner ? action("share", "預覽與分享", "", `class="${d.items.length ? "primary" : ""}"`) : ""}${editable ? action("paste", "加入連結") : ""}${owner ? action("settings", "編輯介紹與權限") + action("archive", "封存選集") : d.role === "editor" ? action("leave", "退出共同編輯") : ""}`,
+    )}<div class="collection-about">${d.description ? `<p class="notes">${esc(d.description)}</p>` : ""}<p class="item-meta"><span class="visibility ${d.visibility === "friends" ? "shared" : "private"}">${icon(d.visibility === "friends" ? "users" : "lock")}${d.visibility === "friends" ? "朋友可見" : "私人／指定共同編輯者可見"}</span><span>${owner ? "我的選集" : esc(d.owner) + " 的選集"}</span>${d.tags.map((t: string) => `<span class="tag">${esc(t)}</span>`).join("")}</p></div><div class="collection-columns${side ? "" : " single"}"><section aria-label="選集內容"><div class="heading"><h2>${d.items.length} 個連結</h2>${editable ? '<a href="/#inbox">從待整理挑選</a>' : ""}</div>${d.items.length ? `<div class="list">${d.items.map(entry).join("")}</div>` : `<div class="empty"><p>從歷史、洞察或待整理挑選頁面，放進這份選集。</p>${editable ? '<a class="button" href="/#inbox">從待整理挑選</a>' : ""}</div>`}</section>${side}</div></div>`;
   }
-  return `<div data-workspace><div class="heading"><h1>主題選集</h1>${action("create", "建立主題選集")}</div><p>把連結串成一份有脈絡的閱讀清單。</p><nav class="workspace-tabs" aria-label="選集來源"><a href="/#collections" ${!["friends", "archived"].includes(p.get("audience") ?? "") ? 'aria-current="page"' : ""}>我的與共同編輯</a><a href="/?audience=friends#collections" ${p.get("audience") === "friends" ? 'aria-current="page"' : ""}>朋友分享</a><a href="/?audience=archived#collections" ${p.get("audience") === "archived" ? 'aria-current="page"' : ""}>已封存</a></nav>${search("主題、介紹或標籤")}<div class="workspace-grid">${data.items.map(card).join("") || '<p class="empty">還沒有符合的選集。先從你關心的主題挑幾個連結。</p>'}</div>${pager(data.offset, data.total, kind, p)}</div>`;
+  const audience = p.get("audience") ?? "";
+  const from = ["friends", "archived"].includes(audience) ? audience : "mine";
+  const blank = q()
+    ? `<div class="empty"><h2>找不到符合「${esc(q())}」的選集</h2><a class="button" href="${href("collections", from === "mine" ? {} : { audience: from })}">清除搜尋</a></div>`
+    : from === "friends"
+      ? '<div class="empty"><p>朋友把選集設為朋友可見後，會出現在這裡。</p><a class="button" href="/community.html#friends">管理朋友</a></div>'
+      : from === "archived"
+        ? '<p class="empty">沒有已封存的選集。</p>'
+        : `<div class="empty"><h2>還沒有選集</h2><p>先從你關心的主題挑幾個連結，寫下為什麼值得看。</p>${action("create", "建立主題選集")}</div>`;
+  return `<div data-workspace>${pageHead("主題選集", "把連結串成一份有脈絡的閱讀清單。", action("create", "建立主題選集", "", 'class="primary"'))}<div class="tab-bar-row"><nav class="workspace-tabs" aria-label="選集來源"><a href="/#collections" ${from === "mine" ? 'aria-current="page"' : ""}>我的與共編</a><a href="/?audience=friends#collections" ${from === "friends" ? 'aria-current="page"' : ""}>朋友分享</a><a href="/?audience=archived#collections" ${from === "archived" ? 'aria-current="page"' : ""}>已封存</a></nav>${search("主題、介紹或標籤")}</div>${data.items.length ? `<div class="collection-grid">${data.items.map(card).join("")}</div>` : blank}${pager(data.offset, data.total, kind, p)}</div>`;
 }
 export function installWorkspace(
   root: HTMLElement,
