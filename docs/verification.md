@@ -154,3 +154,11 @@ Mac-side verification reported stale local DNS NXDOMAIN despite working public/u
 - `http://myzilla.observe.tw/` 直接回 200，未轉址到 HTTPS（Cloudflare zone 層設定，屬 observe.tw 共用設定，本專案未修改）；canonical 已指向 HTTPS。`www.myzilla.observe.tw` 無 DNS。
 - 使用說明內容仍需 JS 呈現；首頁之外沒有預先渲染。
 - Search Console 資源、sitemap 提交與 Google 端即時檢查由 Codex 負責；提交或讀取不等於已索引，本紀錄不宣稱索引結果。
+
+## 全介面改版（2026-12-25）
+
+只在隔離工作目錄以合成資料驗證，沒有部署，也沒有讀取正式資料。
+
+- 單元、匯入、SEO、Firefox 擴充功能靜態檢查，以及擴充功能、帳號社交、洞察、整理、入口、可用性、Google 登入七組瀏覽器流程全部通過。
+- 程式複審找到的兩項重要問題已修正並補測試：登入後 AI 週回顧開關停用、登出後 Google 登入按鈕不出現。
+- 截圖、量測、同任務比較與評審原分見 [2026-12 結果](design-review/results/2026-12.md)。

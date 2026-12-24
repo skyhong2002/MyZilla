@@ -22,6 +22,9 @@ async function open(base, path, size, signedIn = true) {
     return route.continue();
   });
   const page = await context.newPage();
+  // A control the old version lacks is reported as null, not waited for.
+  page.setDefaultTimeout(4000);
+  page.setDefaultNavigationTimeout(20000);
   await page.clock.setFixedTime(new Date(NOW));
   await page.goto(base + path, { waitUntil: "networkidle" });
   return page;

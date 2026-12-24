@@ -1,5 +1,7 @@
 # Redesign review results
 
+The December 2026 rework of every page has its own record: [2026-12](2026-12.md). The rest of this page is the November 2026 redesign.
+
 Ten blind A/B/C rounds, 2026-11-13. Every round used a new claude-proxy Claude Opus 5.5 session at effort high, the same `brief.md` (SHA-256 `9fe8f7b6…`, unchanged after round 1), the same fixed baseline set (`main` at `5d8ab8c`) and the same reference set (Are.na explore and channel, Raindrop.io home, linkding demo). Only the new set was recaptured each round. All MyZilla screenshots use synthetic data from `tools/seed.mjs`; no real browsing history was read.
 
 The reviewer gives one overall score and 12 category scores. "Mean" is the arithmetic mean of the 12 category scores.
