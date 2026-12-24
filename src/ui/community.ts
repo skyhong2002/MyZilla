@@ -69,7 +69,7 @@ async function api(path: string, method = "GET", body?: unknown) {
             : "尚未登入，輸入仍保留。再次送出即可重新登入。",
         );
       }
-      if (!root.querySelector("[data-form=login]")) render();
+      if (!root.querySelector("[data-form=login],[data-form=register]")) render();
     }
     throw new Error(result.error ?? `HTTP ${response.status}`);
   }
@@ -280,7 +280,7 @@ async function run(
   try {
     await job();
   } catch (error) {
-    if (!data && !getToken() && !root.querySelector("[data-form=login]")) render();
+    if (!data && !getToken() && !root.querySelector("[data-form=login],[data-form=register]")) render();
     const message = errorMessage(error);
     const firstLoad = !data && !!getToken();
     // Sign-in and first-load errors are shown in place.

@@ -19,6 +19,14 @@ export type Ask = (
   prompt: string,
   schema: object,
 ) => Promise<{ answer: any; model: string }>; // model: the one that actually answered
+// Thrown before a call when the account turned the digest off during a run.
+export class DigestTurnedOff extends Error {}
+export const askWhile =
+  (allowed: () => boolean, ask: Ask): Ask =>
+  async (...args) => {
+    if (!allowed()) throw new DigestTurnedOff();
+    return ask(...args);
+  };
 export type Page = {
   id: string;
   url: string;

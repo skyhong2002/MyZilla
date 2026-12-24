@@ -697,7 +697,17 @@ root.addEventListener("click", (event) => {
   const opened = target.closest<HTMLElement>("[data-open-id]");
   if (opened)
     void api(`/api/portal/items/${opened.dataset.openId}/open`, "POST")
-      .then(load)
+      .then(() => {
+        // Only the count changes: redrawing the page could drop an open editor.
+        const item = listing.items?.find((i: any) => i.id === opened.dataset.openId);
+        const meta = opened.closest(".item")?.querySelector(".item-meta");
+        if (!item || !meta) return;
+        item.clicks++;
+        item.lastUsed = Date.now();
+        const row = document.createElement("template");
+        row.innerHTML = itemMarkup(item);
+        meta.replaceWith(row.content.querySelector(".item-meta")!);
+      })
       .catch(() => undefined);
   if (target.closest("[data-cancel-import]")) {
     cancelImport = true;
@@ -934,8 +944,8 @@ const restore = async () => {
 };
 addEventListener("popstate", restore);
 addEventListener("hashchange", restore);
-if (!token())
-  void fetch("/auth/google/config")
+// Asked even when signed in: signing out or an expired key returns to the entry.
+void fetch("/auth/google/config")
     .then((r) => r.json())
     .then((config) => {
       googleEnabled = !!config.enabled;

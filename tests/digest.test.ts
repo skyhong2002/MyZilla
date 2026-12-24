@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import type { Row } from "../src/insights/analyze";
 import {
+  askWhile,
+  DigestTurnedOff,
   prepare,
   runDigest,
   traditional,
@@ -275,6 +277,18 @@ test("the scheduled job stops before any model call once the digest is off", asy
   rmSync(dir, { recursive: true, force: true });
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.stdout, /turned off by the account/);
+});
+test("turning the digest off during a run stops the next model call", async () => {
+  let allowed = true,
+    calls = 0;
+  const ask = askWhile(() => allowed, async () => {
+    calls++;
+    allowed = false;
+    return { answer: {}, model: "m" };
+  });
+  await ask("one", "m", "low", "", {});
+  await assert.rejects(ask("two", "m", "low", "", {}), DigestTurnedOff);
+  assert.equal(calls, 1);
 });
 test("gatewayAsk sends a strict schema and reasoning effort, and reports the resolved model", async () => {
   const seen: any[] = [];

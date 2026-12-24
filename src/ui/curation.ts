@@ -20,11 +20,13 @@ export const captureButton = (
   text = label,
 ) =>
   `<button type="button" class="curate-button" ${text === label ? "" : `aria-label="${esc(label)}" title="${esc(label)}"`} data-curate-url="${esc(p.url)}" data-curate-title="${esc(p.title.slice(0, 500))}" data-curate-note="${esc(p.note ?? "")}">${icon("layers")}${text ? `<span>${text}</span>` : ""}</button>`;
+// Cutting a long title can split an emoji, and half of one cannot go into a link.
+const shortTitle = (title: string) => title.slice(0, 500).replace(/\p{Cs}/gu, "");
 // The two things to do with any visited page. Wide rows show them in words;
 // phones fold them into one menu so a row stays short.
 export function rowActions(p: Pick) {
   const title = esc(p.title);
-  const save = `href="/?captureUrl=${encodeURIComponent(p.url)}&amp;captureTitle=${encodeURIComponent(p.title.slice(0, 500))}#bookmark"`;
+  const save = `href="/?captureUrl=${encodeURIComponent(p.url)}&amp;captureTitle=${encodeURIComponent(shortTitle(p.title))}#bookmark"`;
   return `<div class="row-actions">${captureButton(p, "整理這個連結", "整理")}<a class="button save-shortcut" title="加入我的網址" aria-label="加入我的網址" ${save}>${icon("bookmark")}<span>收藏</span></a></div><details class="more-menu row-menu"><summary aria-label="更多動作：${title}" title="更多動作">${icon("more")}</summary><div class="menu">${captureButton(p)}<a class="button" ${save}>${icon("bookmark")}<span>加入我的網址</span></a></div></details>`;
 }
 export function topicLink(id: string, label: string, range = "") {

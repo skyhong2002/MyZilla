@@ -71,6 +71,23 @@ try {
     .click();
   await (await opened).close();
   await page.getByText("1 次開啟", { exact: false }).waitFor();
+  // A slow count must not redraw the page under an editor opened meanwhile.
+  await page.route("**/open", async (route) => {
+    await new Promise((r) => setTimeout(r, 600));
+    await route.continue();
+  });
+  const again = page.waitForEvent("popup");
+  await page
+    .getByRole("link", { name: "研究書籤 <img src=x>", exact: true })
+    .click();
+  await (await again).close();
+  await page.getByRole("button", { name: "新增網址", exact: true }).click();
+  await dialog.locator('[name="title"]').fill("還沒寫完");
+  await page.getByText("2 次開啟", { exact: false }).waitFor();
+  assert.equal(await dialog.locator('[name="title"]').inputValue(), "還沒寫完");
+  await dialog.getByRole("button", { name: "取消", exact: true }).click();
+  await page.locator(".ux-confirm").getByRole("button", { name: "放棄變更", exact: true }).click();
+  await page.unroute("**/open");
   await page.locator(".more-menu summary").first().click();
   await page.getByRole("button", { name: "建立分享連結", exact: true }).click();
   await dialog.getByRole("button", { name: "建立連結", exact: true }).click();

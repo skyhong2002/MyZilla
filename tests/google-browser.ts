@@ -143,6 +143,20 @@ try {
   await page
     .getByText("已連結：fixture@example.test", { exact: true })
     .waitFor();
+  // Every page that returns to a sign-in form offers Google again without a reload.
+  for (const path of ["/", "/dashboard.html"]) {
+    await page.goto(origin + path);
+    await page.evaluate(
+      (t) => sessionStorage.setItem("myzilla-token", t),
+      master,
+    );
+    await page.reload();
+    await page.getByRole("button", { name: "登出", exact: true }).click();
+    await page
+      .getByRole("link", { name: "使用 Google 帳號登入", exact: true })
+      .waitFor();
+  }
+  await page.goto(origin + "/community.html");
   await page.setViewportSize({ width: 390, height: 850 });
   assert.equal(
     await page.evaluate(

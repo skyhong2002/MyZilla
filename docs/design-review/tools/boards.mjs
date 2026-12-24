@@ -83,9 +83,8 @@ for (const board of boards) {
     { waitUntil: "load" },
   );
   await page.screenshot({
-    path: `${out}/${board.name}.${after ? "jpg" : "png"}`,
+    path: `${out}/${board.name}.png`,
     fullPage: true,
-    ...(after ? { type: "jpeg", quality: 82 } : {}),
   });
 }
 await browser.close();

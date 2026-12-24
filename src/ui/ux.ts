@@ -450,4 +450,8 @@ export function installNavToggle() {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && isOpen()) setOpen(false);
   });
+  // Turning the phone or widening the window shows the sidebar itself.
+  matchMedia("(max-width: 960px)").addEventListener("change", (event) => {
+    if (!event.matches && isOpen()) setOpen(false);
+  });
 }

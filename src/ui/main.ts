@@ -120,7 +120,7 @@ ${siteHeader({ page: "dashboard", active: state.view, extension, login: false, s
   ${extension ? "" : `<div id="digest-settings" hidden>
     <h2>AI 週回顧</h2><p id="digest-status" role="status">正在讀取週回顧…</p>
     <p>這是唯一會把瀏覽資料交給外部 AI 的功能：每天把你近 7 天的頁面標題與網址送去整理，不含頁面內文，也不處理其他人的帳號。<a href="/help.html#insights">瞭解週回顧</a></p>
-    <label class="digest-switch"><input id="digest-enabled" type="checkbox" class="switch" disabled><span>允許產生 AI 週回顧</span></label>
+    <label class="digest-switch" hidden><input id="digest-enabled" type="checkbox" class="switch"><span>允許產生 AI 週回顧</span></label>
   </div>`}
   <div id="capture-controls" class="control-row" ${extension ? "" : "hidden"}>
     <div><h2>記錄與同步</h2><p id="capture-status" role="status">正在讀取狀態…</p><p id="sync-status" role="status"></p>
@@ -604,9 +604,10 @@ function pageList() {
       const row = visitMarkup(v, "visit recent-visit", { source: sourceText(v), devices: true }, pattern);
       const times = v.times ?? 1;
       const count =
-        times > 1
+        // The server looks a page up by its address and refuses very long ones.
+        times > 1 && v.url.length <= 8000
           ? `<button type="button" class="times-toggle" aria-expanded="false" data-times="${escape(v.url)}">${times.toLocaleString()} 次</button>`
-          : '<span class="times-toggle">1 次</span>';
+          : `<span class="times-toggle">${times.toLocaleString()} 次</span>`;
       // The count sits between the page and what can be done with it.
       const at = row.search(/<div class="row-actions">|<\/div>\s*$/);
       return `<div class="page-entry">${row.slice(0, at)}${count}${row.slice(at)}<div class="visit-times" hidden></div></div>`;
@@ -917,7 +918,8 @@ $("account-login")?.addEventListener("submit", (event) => {
     $("page-title").focus();
   });
 });
-if (!extension && !token)
+// Asked even when signed in: signing out or an expired key returns to this form.
+if (!extension)
   void fetch("/auth/google/config")
     .then((r) => r.json())
     .then((config) => ($("google-login").hidden = !config.enabled))

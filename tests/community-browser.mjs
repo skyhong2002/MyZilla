@@ -185,6 +185,25 @@ try {
   await guest.waitForFunction(
     () => document.querySelector("#visits-stat")?.textContent === "1",
   );
+  // Signing in on the browsing page leaves the AI digest switch usable at once.
+  await owner.goto(base + "/dashboard.html#settings");
+  await owner.getByRole("button", { name: "登出", exact: true }).click();
+  await submit(owner, "login", { handle: "owner-test", password }, "登入");
+  const permit = owner.getByRole("checkbox", { name: "允許產生 AI 週回顧" });
+  await permit.waitFor();
+  assert.equal(await permit.isChecked(), true);
+  await owner.waitForFunction(() => !document.querySelector("#app[aria-busy]"));
+  assert.equal(await permit.isEnabled(), true);
+  await permit.uncheck();
+  await owner.getByText("已關閉，不會再送出資料。", { exact: false }).waitFor();
+  const { token: signedIn } = await owner.evaluate(() => ({ token: sessionStorage.getItem("myzilla-token") }));
+  assert.equal((await api("/api/digest", signedIn)).enabled, false);
+  // Widening the window while the phone menu is open gives the page back.
+  await owner.setViewportSize({ width: 390, height: 844 });
+  await owner.getByRole("button", { name: "選單", exact: true }).click();
+  assert.equal(await owner.evaluate(() => document.querySelector("main").inert), true);
+  await owner.setViewportSize({ width: 1280, height: 1000 });
+  await owner.waitForFunction(() => !document.querySelector("main").inert);
   assert.deepEqual(errors, []);
   console.log(
     "PASS: owner claim, invitation registration, account login, mutual friendship/consent, match, category edit, public share/revoke, mobile layout and own-history dashboard",
