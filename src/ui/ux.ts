@@ -68,13 +68,14 @@ export function confirmAction(
   verb = "確認",
   // Most confirmations guard something that is lost or cut off; those are red.
   danger = true,
+  cancel = "取消",
 ): Promise<boolean> {
   const opener = document.activeElement as HTMLElement;
   const dialog = document.createElement("dialog");
   dialog.className = "ux-confirm";
   dialog.setAttribute("aria-labelledby", "ux-confirm-title");
   dialog.setAttribute("aria-describedby", "ux-confirm-description");
-  dialog.innerHTML = `<h2 id="ux-confirm-title">${escapeText(title)}</h2><p id="ux-confirm-description">${escapeText(description)}</p><div class="actions"><button data-cancel autofocus>取消</button><button data-confirm class="${danger ? "danger" : "primary"}">${escapeText(verb)}</button></div>`;
+  dialog.innerHTML = `<h2 id="ux-confirm-title">${escapeText(title)}</h2><p id="ux-confirm-description">${escapeText(description)}</p><div class="actions"><button data-cancel autofocus>${escapeText(cancel)}</button><button data-confirm class="${danger ? "danger" : "primary"}">${escapeText(verb)}</button></div>`;
   const stopIcons = installIcons(dialog);
   dialog.addEventListener("close", stopIcons, { once: true });
   document.body.append(dialog);
@@ -189,8 +190,10 @@ export async function discardChanges(root: ParentNode) {
     !isDirty(root) ||
     (await confirmAction(
       "放棄尚未儲存的變更？",
-      "離開後，本次輸入不會儲存。你也可以取消，繼續編輯。",
+      "離開後，這次輸入的內容不會儲存。",
       "放棄變更",
+      true,
+      "繼續編輯",
     ))
   );
 }

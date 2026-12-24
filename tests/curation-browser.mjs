@@ -354,7 +354,7 @@ try {
   await expect(page.locator(".ux-confirm")).toBeVisible();
   await page
     .locator(".ux-confirm")
-    .getByRole("button", { name: "取消", exact: true })
+    .getByRole("button", { name: "繼續編輯", exact: true })
     .click();
   await expect(dialog.locator('[name="title"]')).toHaveValue("還沒寫完");
   await page.keyboard.press("Escape");

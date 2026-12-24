@@ -1,7 +1,7 @@
-import { errorMessage } from "./ux";
+import { announce, errorMessage } from "./ux";
 import { pageLabel } from "../shared/page-label";
 import { captureButton } from "./curation";
-type Api = (path: string) => Promise<any>;
+type Api = (path: string, method?: string, body?: unknown) => Promise<any>;
 const esc = (s: unknown) =>
   String(s ?? "").replace(
     /[&<>"']/g,
@@ -48,7 +48,23 @@ export function aiDigest(api: Api) {
   const jump = document.getElementById("digest-link")!;
   const status = document.getElementById("digest-status");
   const placeholder = document.getElementById("digest-placeholder")!;
+  const permit = document.getElementById("digest-enabled") as HTMLInputElement | null;
   let version = 0;
+  permit?.addEventListener("change", async () => {
+    const wanted = permit.checked;
+    permit.disabled = true;
+    try {
+      await api("/api/digest", "PUT", { enabled: wanted });
+      announce(wanted ? "已開啟 AI 週回顧。" : "已關閉。之後不會再把瀏覽資料交給 AI。");
+      await load();
+    } catch (error) {
+      permit.checked = !wanted;
+      announce(errorMessage(error), true);
+    } finally {
+      permit.disabled = false;
+      permit.focus();
+    }
+  });
   function reset() {
     version++;
     placeholder.hidden = false;
@@ -69,9 +85,12 @@ export function aiDigest(api: Api) {
   async function load() {
     const request = ++version;
     let d: any;
+    let enabled = true;
     root.setAttribute("aria-busy", "true");
     try {
-      d = (await api("/api/digest")).digest;
+      const data = await api("/api/digest");
+      d = data.digest;
+      enabled = data.enabled !== false;
     } catch (error) {
       if (request !== version) return;
       jump.hidden = true;
@@ -93,7 +112,11 @@ export function aiDigest(api: Api) {
     root.hidden = jump.hidden = !d;
     if (status) {
       const date = (n: number) => new Date(n).toLocaleDateString("zh-TW");
-      status.textContent = d ? `最近一次整理：${date(d.from)} 至 ${date(d.to - 1)}` : "尚未產生";
+      status.textContent = `${enabled ? "" : "已關閉，不會再送出資料。"}${d ? `最近一次整理：${date(d.from)} 至 ${date(d.to - 1)}` : enabled ? "尚未產生" : ""}`;
+      if (permit) {
+        permit.checked = enabled;
+        permit.disabled = false;
+      }
     }
     jump.querySelector("span")!.textContent = d?.headline ?? "";
     if (!d) {
@@ -106,7 +129,7 @@ export function aiDigest(api: Api) {
       <header><h2>本週回顧</h2><small>${day(d.from)} 至 ${day(d.to - 1)} · ${d.stats.visits.toLocaleString()} 次造訪</small>
         <p class="digest-headline">${esc(d.headline)}</p>
         ${d.question ? `<p class="digest-question"><small>想問你</small>${esc(d.question)}</p>` : ""}
-        <p class="method-note">排程啟用後，每天 08:00 若有新紀錄，會把擁有者近 7 天的頁面標題與網址送到外部 AI 服務整理，不含內文。<a href="/help.html#insights">如何產生？</a></p></header>
+        <p class="method-note">${enabled ? "每天 08:00 若有新紀錄，會把你近 7 天的頁面標題與網址交給外部 AI 整理，不含內文。可以到<a href=\"#settings\" data-view=\"settings\">匯入與設定</a>關閉。" : "AI 週回顧已關閉，這是最後一份。"}<a href="/help.html#insights">如何產生？</a></p></header>
       <div class="digest-body">${d.observations.map((o: any) => observation(o.title, o.text, o.evidence)).join("")}
       ${
         d.threads.length

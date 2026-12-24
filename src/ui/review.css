@@ -41,7 +41,7 @@
 .period button:hover, #app .insight-jumps button:hover { color: var(--accent-text); }
 .period button.selected, .history-mode button[aria-pressed="true"], #app .insight-jumps button[aria-pressed="true"] {
   color: var(--accent-text);
-  background: var(--surface);
+  background: var(--seg-on);
   box-shadow: var(--shadow-1);
   font-weight: 700;
 }
@@ -371,26 +371,8 @@ a:is(.visit, .recent-visit):hover strong { color: var(--accent-text); text-decor
 #insights-view > details > summary { font-size: var(--fs-m); }
 .insights-grid {
   display: grid;
-  grid-template-columns: 17rem minmax(0, 1fr);
-  gap: var(--s-6);
-  align-items: start;
 }
-#distribution { display: grid; gap: var(--s-4); justify-items: center; }
-.donut, .donut > div { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; }
-.donut { width: min(100%, 190px); }
-.donut > div {
-  width: 72%;
-  padding: 8px;
-  align-content: center;
-  text-align: center;
-  background: var(--bg);
-  font-size: var(--fs-s);
-}
-#distribution .legend { width: 100%; }
 #distribution > .empty { width: 100%; }
-.legend { flex: 1 1 12em; list-style: none; padding: 0; margin: 0; font-size: var(--fs-s); }
-.legend li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-.legend i { height: 12px; border-radius: 3px; }
 .sites-table, .dwell-table { table-layout: fixed; }
 .sites-table th:first-child { width: 48%; }
 .sites-table tr > :not(:first-child), .dwell-table tr > :nth-child(n+2) { text-align: right; }
@@ -564,7 +546,6 @@ a:is(.visit, .recent-visit):hover strong { color: var(--accent-text); text-decor
   #app .in-extension ~ main .view-toolbar { display: none; }
   .visit { grid-template-columns: 24px minmax(0, 1fr); gap: 0 8px; }
   .visit-source { grid-column: 2; }
-  .insights-grid { grid-template-columns: minmax(0, 1fr); }
   .setup-steps { grid-template-columns: minmax(0, 1fr); }
   .setup-steps li > a + a { margin-left: var(--s-4); }
   .setup-steps li + li { border-left: 0; border-top: 1px solid var(--border); }
@@ -625,7 +606,6 @@ a:is(.visit, .recent-visit):hover strong { color: var(--accent-text); text-decor
   .insight-block .page-row { gap: 6px; }
   #app .insight-block .page-row > time { width: auto; min-width: 2.6em; }
   .insight-block .page-row > .link-favicon { display: none; }
-  .legend li { gap: 6px; }
   .digest-body :is(ul, ol) { padding-inline-start: 1em; }
   .digest-threads > ul { padding-inline-start: 0; }
   #settings { padding-inline: var(--s-4); }
@@ -692,3 +672,29 @@ button.times-toggle[aria-expanded="true"]::after { content: "▴"; }
   .visit-times { padding-left: var(--s-4); }
 }
 .visit-times button { margin-top: var(--s-3); }
+
+/* Topics: what mostly repeats another topic sits under it. */
+#app .list > .topic-card.nested { margin-left: var(--s-5); }
+.topic-notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-6); margin-top: var(--s-5); }
+.topic-notes h3 { margin: 0 0 4px; font-size: var(--fs-m); }
+.topic-notes :is(p, li) { color: var(--text-2); font-size: var(--fs-s); }
+.topic-notes ul { margin: 0; padding: 0; list-style: none; }
+.topic-notes button { margin-top: var(--s-2); }
+#personal-insights .back { margin-bottom: var(--s-3); padding-inline: 0; border-color: transparent; background: none; color: var(--accent-text); }
+.sites-table .bar { max-width: 22rem; }
+.sites-table td small { display: inline-block; min-width: 3.6em; color: var(--text-3); }
+#time-scope { color: var(--text-3); font-size: var(--fs-xs); }
+#time-scope:empty { display: none; }
+#settings .digest-switch { display: flex; align-items: center; gap: var(--s-3); min-height: 44px; margin-top: var(--s-2); color: var(--text); }
+@media (max-width: 760px) {
+  .topic-notes { grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+  .sites-table td small { display: block; min-width: 0; }
+  #recap-content { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0; }
+  #recap-content .recap-chapter { display: block; padding: 10px; border-top: 0; border-left: 1px solid var(--border); }
+  #recap-content .recap-chapter > p { display: none; }
+  #recap-content .recap-chapter > span { display: block; }
+  #recap-content .recap-chapter > strong { font-size: 1rem; overflow-wrap: anywhere; }
+  #recap-content .recap-chapter > strong small { display: none; }
+  #recap-content { margin-bottom: var(--s-4); }
+  #dwell-panel .section-heading label { display: flex; align-items: center; gap: 8px; }
+}

@@ -122,7 +122,8 @@ try {
     await page.locator("#personal-insights > section:visible").count(),
     0,
   );
-  for (const id of ["map", "paths", "changes", "pairs", "long", "map"]) {
+  // Changes and shared pages open from the topics page.
+  for (const id of ["map", "changes", "map", "pairs", "map", "paths", "long", "map"]) {
     await page.locator(`[data-jump="${id}"]`).click();
     await page.waitForFunction(
       (id) => document.querySelector(`#insight-${id}`)?.hidden === false,

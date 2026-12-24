@@ -81,9 +81,6 @@ let switchingKey = false;
 let wasConnected = false;
 let searchGeneration = 0;
 let siteLimit = 25;
-// Validated categorical order; the folded "其他網站" slice is always neutral.
-const colors = [1, 2, 3, 4, 5].map((n) => `var(--chart-${n})`);
-const otherColor = "var(--chart-other)";
 
 const downloads = (extension ? "https://myzilla.observe.tw" : "") + "/downloads";
 const viewCopy: Record<View, string> = {
@@ -122,7 +119,8 @@ ${siteHeader({ page: "dashboard", active: state.view, extension, login: false, s
   </div>
   ${extension ? "" : `<div id="digest-settings" hidden>
     <h2>AI 週回顧</h2><p id="digest-status" role="status">正在讀取週回顧…</p>
-    <p>這是唯一會把瀏覽資料交給外部 AI 的功能：每天把你近 7 天的頁面標題與網址送去整理，不含頁面內文，也不處理其他人的帳號。要停用，請由架設伺服器的人關閉每日排程。<a href="/help.html#insights">瞭解週回顧</a></p>
+    <p>這是唯一會把瀏覽資料交給外部 AI 的功能：每天把你近 7 天的頁面標題與網址送去整理，不含頁面內文，也不處理其他人的帳號。<a href="/help.html#insights">瞭解週回顧</a></p>
+    <label class="digest-switch"><input id="digest-enabled" type="checkbox" class="switch" disabled><span>允許產生 AI 週回顧</span></label>
   </div>`}
   <div id="capture-controls" class="control-row" ${extension ? "" : "hidden"}>
     <div><h2>記錄與同步</h2><p id="capture-status" role="status">正在讀取狀態…</p><p id="sync-status" role="status"></p>
@@ -130,7 +128,7 @@ ${siteHeader({ page: "dashboard", active: state.view, extension, login: false, s
     <div class="actions"><button id="toggle" type="button">開始記錄</button><button id="sync" type="button">立即同步</button></div>
   </div>
   <div class="control-row" ${extension ? "" : "hidden"}>
-    <div><h2>匯入既有歷史</h2><p>若已用原生工具匯入這個設定檔，直接開始記錄即可，避免重複匯入。</p><a data-favicon-checked="true" href="${downloads}/import-contract.md">多瀏覽器歷史匯入說明</a></div>
+    <div><h2>匯入既有歷史</h2><p>若已用匯入工具匯入過這個設定檔，直接開始記錄即可，避免重複匯入。</p><a data-favicon-checked="true" href="${downloads}/import-contract.md">多瀏覽器歷史匯入說明</a></div>
     <button id="import" type="button">匯入本設定檔全部歷史</button>
   </div>
 </section>
@@ -150,7 +148,7 @@ ${siteHeader({ page: "dashboard", active: state.view, extension, login: false, s
   <div class="stats list">
     <article><strong id="visits-stat">—</strong><span>造訪次數</span></article>
     <article><strong id="sites-stat">—</strong><span>網站與來源</span></article>
-    <article><strong id="time-stat">—</strong><span>估計前景時間</span></article>
+    <article><strong id="time-stat">—</strong><span>估計前景時間</span><small id="time-scope"></small></article>
     <article><a href="#recap" data-view="recap" title="查看各連結與估算門檻"><strong id="estimated-stat" data-loading>—</strong><span><span id="estimated-label">推估停留時間</span> →</span></a></article>
   </div>
   <div id="digest-placeholder" aria-hidden="true"></div>
@@ -166,9 +164,9 @@ ${siteHeader({ page: "dashboard", active: state.view, extension, login: false, s
 <section id="insights-view" data-panel="insights" hidden><div id="personal-insights"></div>
 <section id="insight-sites" hidden><div class="section-heading"><div><h2>網站統計</h2><p id="sites-count"></p></div><select id="insights-metric" aria-label="統計方式"><option value="visits">造訪次數</option><option value="milliseconds">前景時間</option></select></div>
   <div class="insights-grid"><div id="distribution"></div>
-    <div class="table-scroll"><table class="sites-table"><thead><tr><th scope="col">網站</th><th scope="col">造訪次數</th><th scope="col">前景時間</th></tr></thead><tbody id="sites-list"></tbody></table></div></div>
+    <div class="table-scroll" id="sites-table"><table class="sites-table"><thead><tr><th scope="col">網站</th><th scope="col">造訪次數</th><th scope="col">前景時間</th></tr></thead><tbody id="sites-list"></tbody></table></div></div>
   <button id="more-sites" type="button" hidden>顯示更多網站</button>
-  <p class="method-note">前景時間估計瀏覽器有焦點、分頁啟用且電腦未閒置時的活動，並非實際閱讀時間。</p></section></section>
+  <p class="method-note">前景時間估計瀏覽器有焦點、分頁啟用且電腦未閒置時的活動，並非實際閱讀時間。<span id="time-scope-note"></span></p></section></section>
 <section id="history-view" data-panel="history" hidden>
   <div class="history-tools">
     <label class="search"><span class="sr-only">搜尋造訪紀錄</span>${icon("search")}<input id="search" type="search" maxlength="2000" placeholder="搜尋標題或網址" aria-label="搜尋造訪紀錄"></label>
@@ -496,29 +494,19 @@ function render() {
           `<div class="rank"><span class="rank-number">${i + 1}</span>${favicon("https://" + s.domain)}<div class="rank-main"><div class="rank-label"><strong title="${escape(s.domain)}">${escape(s.domain.replace(/^www\./, ""))}</strong><span>${value(s[state.metric])}</span></div><div class="bar"><i style="width:${(s[state.metric] / active[0][state.metric]) * 100}%"></i></div></div></div>`,
       )
       .join("");
-    const parts = active
-      .slice(0, 5)
-      .map((s) => ({ name: s.domain, value: s[state.metric] }));
-    const rest = total - parts.reduce((sum, s) => sum + s.value, 0);
-    if (rest) parts.push({ name: "其他網站", value: rest });
-    let angle = 0;
-    const gradient = parts
-      .map((s, i) => {
-        const start = angle;
-        angle += (s.value / total) * 100;
-        return `${s.name === "其他網站" ? otherColor : colors[i]} ${start}% ${angle}%`;
-      })
-      .join(",");
-    $("distribution").innerHTML =
-      `<div class="donut" role="img" aria-label="${state.metric === "visits" ? "造訪次數" : "前景時間"}分布" style="background:conic-gradient(${gradient})"><div><span>${state.metric === "visits" ? "總造訪" : "前景時間"}</span><strong>${value(total)}</strong></div></div><ul class="legend">${parts.map((s, i) => `<li><i style="background:${s.name === "其他網站" ? otherColor : colors[i]}"></i><span>${escape(s.name.replace(/^www\./, ""))}</span><b>${s.value / total < 0.01 ? "不到 1" : Math.round((s.value / total) * 100)}%</b></li>`).join("")}</ul>`;
+    $("distribution").replaceChildren();
   }
   $("sites-count").textContent =
     `共 ${report.sites.length.toLocaleString()} 個網站與來源，${report.visitCount.toLocaleString()} 次造訪。`;
+  $("sites-table").hidden = !total;
+  const part = (n: number) =>
+    n / total < 0.01 ? "不到 1%" : `${Math.round((n / total) * 100)}%`;
+  // The bar and the share follow whichever number the list is sorted by.
   $("sites-list").innerHTML = sites
     .slice(0, siteLimit)
     .map(
       (s) =>
-        `<tr><th scope="row" title="${escape(s.domain)}">${favicon("https://" + s.domain)}${escape(s.domain.replace(/^www\./, ""))}</th><td>${s.visits.toLocaleString()}</td><td>${duration(s.milliseconds)}</td></tr>`,
+        `<tr><th scope="row" title="${escape(s.domain)}">${favicon("https://" + s.domain)}${escape(s.domain.replace(/^www\./, ""))}<div class="bar"><i style="width:${total ? (s[state.metric] / active[0][state.metric]) * 100 : 0}%"></i></div></th><td>${s.visits.toLocaleString()}${state.metric === "visits" && total ? `<small>${part(s.visits)}</small>` : ""}</td><td>${s.milliseconds ? duration(s.milliseconds) : "—"}${state.metric === "milliseconds" && s.milliseconds ? `<small>${part(s.milliseconds)}</small>` : ""}</td></tr>`,
     )
     .join("");
   $("more-sites").hidden = sites.length <= siteLimit;
@@ -689,6 +677,14 @@ async function loadSources() {
   const rows = [...grouped.values()];
   const visits = rows.reduce((total, row) => total + row.visits, 0);
   const intervals = rows.reduce((total, row) => total + row.intervals, 0);
+  // Foreground time only exists where the extension records, so say where that is.
+  const timed = rows.filter((row) => row.intervals);
+  const scope =
+    timed.length && timed.length < rows.length
+      ? `只計 ${timed.map((row) => `${row.source.browser} · ${row.source.profile}`).join("、")}`
+      : "";
+  $("time-scope").textContent = scope;
+  $("time-scope-note").textContent = scope ? `${scope}，其他來源還沒有啟用記錄。` : "";
   $("sources-list").innerHTML = rows.length
     ? rows.map((s) => `<div class="source-row">
         <div><strong>${escape(s.source.browser)} · ${escape(s.source.profile)}</strong><span>${escape(s.source.device)}</span></div>

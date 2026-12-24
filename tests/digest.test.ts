@@ -1,3 +1,7 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -218,7 +222,7 @@ test("GET /api/digest returns the account's latest digest", async () => {
       })
     ).json();
   assert.equal((await app.request("/api/digest")).status, 401);
-  assert.deepEqual(await get(), { digest: null });
+  assert.deepEqual(await get(), { enabled: true, digest: null });
   const store = new DigestStore(db, "owner");
   const { ask } = fakeModels();
   await runDigest(store, { rows: fixture, revision: () => 1 }, ask);
@@ -227,6 +231,51 @@ test("GET /api/digest returns the account's latest digest", async () => {
   assert.equal(digest.to - digest.from, 7 * DAY);
 });
 
+test("an account can turn the digest off, and the setting stays with the account", async () => {
+  const db = new DatabaseSync(":memory:");
+  const key = "k".repeat(40);
+  const app = createApp(db, key);
+  const headers = { authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+  const read = async () =>
+    (await app.request("/api/digest", { headers })).json();
+  const write = (body: unknown) =>
+    app.request("/api/digest", { method: "PUT", headers, body: JSON.stringify(body) });
+  assert.equal((await read()).enabled, true);
+  assert.equal((await write({ enabled: false })).status, 200);
+  assert.equal((await read()).enabled, false);
+  assert.equal(new DigestStore(db, "owner").enabled(), false);
+  assert.equal(new DigestStore(db, "someone-else").enabled(), true);
+  assert.equal((await write({ enabled: "no" })).status, 400);
+  assert.equal((await app.request("/api/digest", { method: "PUT", body: "{}" })).status, 401);
+  assert.equal((await write({ enabled: true })).status, 200);
+  assert.equal((await read()).enabled, true);
+  db.close();
+});
+test("the scheduled job stops before any model call once the digest is off", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "myzilla-digest-off-"));
+  const file = join(dir, "test.sqlite");
+  const db = new DatabaseSync(file);
+  DigestStore.migrate(db);
+  new DigestStore(db, "owner").setEnabled(false);
+  db.close();
+  // Nothing listens on this address: reaching for the gateway would fail.
+  const run = spawnSync(
+    process.execPath,
+    ["--import", "tsx", "src/digest/job.ts", "--force"],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        MYZILLA_DB: file,
+        MYZILLA_LLM_BASE_URL: "http://127.0.0.1:9/v1",
+        MYZILLA_LLM_API_KEY: "fixture",
+      },
+    },
+  );
+  rmSync(dir, { recursive: true, force: true });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /turned off by the account/);
+});
 test("gatewayAsk sends a strict schema and reasoning effort, and reports the resolved model", async () => {
   const seen: any[] = [];
   const server = createServer((req, res) => {

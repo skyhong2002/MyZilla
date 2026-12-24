@@ -9,6 +9,7 @@ import {
 import { favicon } from "./favicons";
 import { icon } from "./icons";
 import { address, startGuide } from "./rows";
+import { arrangeTopics } from "./personal-insights";
 import { webUrl } from "../shared/model";
 import { engines } from "../portal/model";
 import {
@@ -84,14 +85,16 @@ export async function hydrateHome(api: Api, valid: () => boolean) {
   const target = document.querySelector<HTMLElement>("[data-home-insights]");
   if (!target) return;
   try {
-    const data = await api(`/api/insights?from=0&to=${end()}&limit=3`);
+    const data = await api(`/api/insights?from=0&to=${end()}&limit=12`);
     if (!valid() || !target.isConnected) return;
-    const topics = (data.topics ?? []).filter((t: any) => t.mode !== "work");
+    const topics = arrangeTopics(data.topics ?? [], data.intersections ?? [])
+      .filter((t) => t.mode !== "work" && !t.under)
+      .slice(0, 3);
     target.innerHTML = topics.length
       ? `<div class="list">${topics
           .map(
             (t: any) =>
-              `<article class="topic-preview"><h3>${esc(t.label)}</h3><p>${t.days} 個活躍日，${t.pages} 個頁面</p>${topicLink(t.id, t.label)}</article>`,
+              `<article class="topic-preview"><h3>${esc(t.name)}</h3><p>看過 ${t.days} 天，共 ${t.pages} 個頁面</p>${topicLink(t.id, t.name)}</article>`,
           )
           .join("")}</div>`
       : '<div class="empty"><p>不同日期的內容累積後，這裡會出現主題。</p><a class="button" href="/dashboard.html#history">先從歷史挑選</a></div>';

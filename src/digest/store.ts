@@ -23,7 +23,20 @@ export class DigestStore {
 CREATE TABLE IF NOT EXISTS ai_taxonomy(account TEXT NOT NULL,raw TEXT NOT NULL,grp TEXT NOT NULL,facet TEXT NOT NULL,PRIMARY KEY(account,raw));
 CREATE TABLE IF NOT EXISTS ai_sessions(account TEXT NOT NULL,key TEXT NOT NULL,data TEXT NOT NULL,model TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(account,key));
 CREATE TABLE IF NOT EXISTS ai_digests(id INTEGER PRIMARY KEY AUTOINCREMENT,account TEXT NOT NULL,created INTEGER NOT NULL,period_from INTEGER NOT NULL,period_to INTEGER NOT NULL,revision TEXT NOT NULL,input_hash TEXT NOT NULL,model TEXT NOT NULL,data TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS ai_digests_account ON ai_digests(account,created);`);
+CREATE INDEX IF NOT EXISTS ai_digests_account ON ai_digests(account,created);
+CREATE TABLE IF NOT EXISTS ai_preferences(account TEXT PRIMARY KEY,enabled INTEGER NOT NULL);`);
+  }
+  // On unless the account turned it off; the job checks this before any model call.
+  enabled() {
+    const row = this.db
+      .prepare("SELECT enabled FROM ai_preferences WHERE account=?")
+      .get(this.account);
+    return row ? row.enabled === 1 : true;
+  }
+  setEnabled(enabled: boolean) {
+    this.db
+      .prepare("INSERT OR REPLACE INTO ai_preferences VALUES(?,?)")
+      .run(this.account, Number(enabled));
   }
   pageTopics() {
     const rows = this.db

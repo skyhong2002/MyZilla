@@ -30,6 +30,7 @@ let data: any;
 let googleEnabled = false;
 let siteLimit = 50;
 let siteQuery = "";
+let onlyUnclassified = false;
 let output = "";
 let pending = false;
 let renderedURL = location.href,
@@ -170,8 +171,8 @@ function account() {
       <p>連結後可用 Google 登入，現有收藏與瀏覽紀錄都會保留。<a href="/help.html#login">登入說明</a></p></div>
       ${me.googleEmail ? `<p>已連結：${esc(me.googleEmail)}</p>` : '<button data-action="google-link">連結 Google 帳號</button>'}</section>` : ""}
     <section class="setting-row"><div><h2>瀏覽器同步金鑰</h2>
-      <p>擴充功能與原生匯入工具可用這把金鑰同步及讀取歷史，有效一年，無法管理朋友或分享。${me.deviceKey ? "目前有一把使用中，更換後舊金鑰立即失效。" : "目前沒有使用中的金鑰。"}</p>
-      <p>原始擁有者金鑰仍有效，請勿轉交。朋友須使用自己的帳號與同步金鑰。</p></div>
+      <p>擴充功能與歷史匯入工具用這把金鑰同步及讀取歷史，有效一年，無法管理朋友或分享。${me.deviceKey ? "目前有一把使用中，更換後舊金鑰立即失效。" : "目前沒有使用中的金鑰。"}</p>
+      <p>金鑰相當於密碼，請勿轉交。朋友要用自己的帳號建立自己的金鑰。${me.id === "owner" ? "架設時取得的存取金鑰仍可使用。" : ""}</p></div>
       <div class="actions"><button data-action="device-token">${me.deviceKey ? "更換同步金鑰" : "建立同步金鑰"}</button>${me.deviceKey ? '<button data-action="revoke-device">撤銷同步金鑰</button>' : ""}</div>
     </section>
     ${me.id === "owner" ? '<section class="setting-row"><div><h2>邀請加入本站</h2><p>一次性邀請碼有效七天。新帳號從空白私人空間開始。</p></div><button data-action="invite">產生邀請碼</button></section>' : ""}
@@ -189,13 +190,15 @@ function interests() {
     <p class="note">想看具體主題與探索路徑？前往<a href="/dashboard.html#insights">私人洞察</a>。</p></section>
     <section><h2>校正網站分類</h2><p class="note">以下網站僅你可見。找不到合適分類可以保留「未分類」，配對不計未分類。</p>
     <label>搜尋網站<input id="site-search" type="search" value="${esc(siteQuery)}" placeholder="輸入網域"></label>
+    <label class="check-label"><input id="site-unclassified" type="checkbox" ${onlyUnclassified ? "checked" : ""}>只看未分類，造訪多的排前面</label>
     <div id="category-sites"></div><button data-action="more-sites">顯示更多網站</button></section>`;
 }
 function renderSites() {
   const container = document.getElementById("category-sites");
   if (!container || !data) return;
   const sites = data.interests.sites.filter((row: any) =>
-    row.domain.toLowerCase().includes(siteQuery.toLowerCase()),
+    row.domain.toLowerCase().includes(siteQuery.toLowerCase()) &&
+    (!onlyUnclassified || row.category === "other"),
   );
   container.innerHTML = `<p class="note" role="status">${sites.length ? `${sites.length.toLocaleString()} 個網站，${sites.length > siteLimit ? `顯示前 ${siteLimit} 個` : "依造訪次數排列"}` : siteQuery ? "找不到網站，請清除搜尋或改用其他網域。" : "同步瀏覽紀錄後，就能在這裡校正網站。"}</p><div class="site-rows">${sites
     .slice(0, siteLimit)
@@ -209,6 +212,8 @@ function renderSites() {
   );
   if (button) button.hidden = sites.length <= siteLimit;
 }
+const known = (profile: any) =>
+  `${profile.total ? Math.round((profile.classified / profile.total) * 100) : 0}% 已分類`;
 function friends() {
   const incoming = (friend: any) =>
     friend.status === "pending" && friend.direction === "incoming";
@@ -235,6 +240,7 @@ function friends() {
       <p>只比較已分類網站的類別比例。分數越高，分布越相近。100% 代表比例完全相同，兩人看過的網頁仍可能不同。</p>
       ${!data.matches.enabled ? '<p>尚未開啟比較。到<a href="#account">帳號設定</a>選擇是否開放。</p>' : data.matches.matches.length ? data.matches.matches.map((match: any) => `<article class="match">
         <h3>${esc(match.name)} · ${match.score === null ? "尚無足夠分類資料" : `${match.score}% 分布相似度`}</h3>
+        ${match.score === null ? "" : `<p class="note">只依已分類的造訪計算：你有 ${known(data.interests)}，對方有 ${known(match.profile)}。</p>`}
         <p>共同分類有${esc(match.shared.join("、") || " 0 項")}</p>
         <details><summary>查看對方已開放的興趣摘要</summary>${categories(match.profile)}</details></article>`).join("") : "<p>接受朋友邀請，且雙方都開啟比較後，才會出現在這裡。</p>"}
     </section>`;
@@ -444,6 +450,12 @@ root.addEventListener("click", (event) => {
 });
 root.addEventListener("change", (event) => {
   const select = event.target as HTMLSelectElement;
+  if (select.id === "site-unclassified") {
+    onlyUnclassified = (event.target as HTMLInputElement).checked;
+    siteLimit = 50;
+    renderSites();
+    return;
+  }
   if (!select.dataset.domain) return;
   void run(async () => {
     await api("/api/community/categories", "PUT", {

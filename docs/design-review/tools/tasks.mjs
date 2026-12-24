@@ -70,6 +70,13 @@ for (const target of targets) {
     }
     add("從總覽看到所有網站的表格", { clicks, px: await top(page, "#sites-list tr") });
     await page.context().close();
+    // 5. Reach the first saved link, and the first page with its dwell time.
+    page = await open(base, "/#bookmark", size);
+    add("我的網址：第一筆的位置與第一屏筆數", { px: await top(page, ".item"), ...(await firstScreen(page, ".item h2 a")) });
+    await page.context().close();
+    page = await open(base, "/dashboard.html?range=30#recap", size);
+    add("停留時間：第一個連結的位置", { px: await top(page, ".dwell-table tbody tr") });
+    await page.context().close();
     // 4. Sign in from a dashboard link.
     page = await open(base, "/dashboard.html", size, false);
     clicks = 0;

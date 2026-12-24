@@ -27,6 +27,11 @@ const store = new DigestStore(db, "owner");
 const repo = new BrowsingRepository(db, "events");
 const log = (line: string) =>
   console.log(`[digest ${new Date().toISOString()}] ${line}`);
+if (!store.enabled()) {
+  log("skipped: turned off by the account in 匯入與設定");
+  db.close();
+  process.exit(0);
+}
 
 const models = await gatewayAsk(
   env.MYZILLA_LLM_BASE_URL!,

@@ -1,6 +1,6 @@
 # 設計評審截圖清單
 
-每一輪都照這份清單截圖，ID 與 `tools/states.mjs` 一致。每個狀態截兩張：
+每次都照這份清單截圖，ID 與 `tools/states.mjs` 一致。每個狀態截兩張：
 
 | 尺寸 | 視窗 | 像素比 | 截圖高度 |
 |---|---|---|---|
@@ -12,84 +12,52 @@
 - **資料全部是合成的**：`tools/seed.mjs` 透過公開 API 在暫存資料庫建立虛構使用者「林小晴」（約 3,600 筆造訪、12 筆網址、電影、心情、搜尋記錄、短網址、待整理、3 份選集）、朋友「陳美玲」、一位待接受邀請的「王大偉」，以及沒有任何資料的「新朋友」帳號。不讀 `/srv/myzilla/data` 或任何真實瀏覽紀錄。
 - 瀏覽器時鐘固定在 2026-11-12 22:30（Asia/Taipei）；減少動態效果。
 - 頁面發出的外部請求一律在瀏覽器內攔截：favicon 回傳無圖示（顯示字母），AI 週回顧用 `states.mjs` 的虛構內容，Google 登入只回報「已啟用」。
-- 會寫入資料的狀態（刪除、匯入）由攔截器回應成功，不改動共用資料庫。
-- 截圖瀏覽器一次只開一個；建置與截圖前先確認 load1 ≤ 10。
+- 會寫入資料的狀態（刪除、匯入、建立連結與金鑰）由攔截器回應成功，不改動共用資料庫。
 
 ## 頁面與狀態
 
-| ID | 頁面 | 狀態 | 重現方式 |
-|---|---|---|---|
-| `entry-signed-out` | 入口 `/` | 未登入 | 不帶登入 |
-| `entry-signed-out-dark` | 入口 | 未登入、深色 | `prefers-color-scheme: dark` |
-| `entry-key-open` | 入口 | 展開「使用既有存取金鑰」 | 點該文字，只截視窗 |
-| `home` | 今日入口 `/#home` | 有資料 | 擁有者 |
-| `home-dark` | 今日入口 | 深色 | |
-| `home-empty` | 今日入口 | 全新帳號 | 空帳號 |
-| `home-loading` | 今日入口 | 載入中 | API 不回應 |
-| `home-error` | 今日入口 | 載入錯誤 | API 回 500 |
-| `bookmarks` | 我的網址 `/#bookmark` | 有資料 | |
-| `bookmarks-no-results` | 我的網址 | 搜尋無結果 | `?q=zzqxv` |
-| `bookmark-editor` | 我的網址 | 新增網址對話框 | 點「新增網址」，只截視窗 |
-| `bookmark-delete-undo` | 我的網址 | 刪除後的復原通知 | 點第一個「刪除」並確認，只截視窗 |
-| `movies` | 我的電影 `/#movie` | 有資料 | |
-| `moods` | 我的心情 `/#mood` | 有資料 | |
-| `inbox` | 待整理 `/#inbox` | 有資料 | |
-| `collections` | 主題選集 `/#collections` | 有資料 | |
-| `collection-detail` | 選集內容 | 擁有者的選集 | `?collection=<金澤行程>` |
-| `search-history` | 搜尋記錄 `/#search` | 有資料 | |
-| `links` | 短網址管理 `/#links` | 有資料 | |
-| `online` | 線上使用者 `/#online` | 朋友在線 | |
-| `tools` | 匯入與工具 `/#tools` | 有資料 | |
-| `import-confirm` | 匯入與工具 | 匯入步驟 1：確認 | 選三筆的 JSON，按「匯入全部項目」，只截視窗 |
-| `import-progress` | 匯入與工具 | 匯入步驟 2：進行中 | 確認後寫入請求不回應，只截視窗 |
-| `import-done` | 匯入與工具 | 匯入步驟 3：完成 | 確認後寫入請求回成功，只截視窗 |
-| `overview` | 瀏覽回顧 `/dashboard.html#overview` | 有資料 | |
-| `overview-dark` | 瀏覽回顧 | 深色 | |
-| `overview-empty` | 瀏覽回顧 | 全新帳號 | 空帳號 |
-| `overview-loading` | 瀏覽回顧 | 載入中 | API 不回應 |
-| `overview-error` | 瀏覽回顧 | 錯誤 | API 回 500 |
-| `insights` | 洞察 `#insights` | 有資料 | |
-| `history` | 歷史 `#history` | 有資料 | |
-| `history-search` | 歷史 | 搜尋「口琴」 | `?q=口琴` |
-| `history-no-results` | 歷史 | 搜尋無結果 | `?q=zzqxv` |
-| `recap` | 回顧 `#recap` | 近 30 天 | `?range=30` |
-| `settings` | 匯入與設定 `#settings` | 已登入 | |
-| `dashboard-signed-out` | 瀏覽回顧 | 未登入 | |
-| `community-signed-out` | 帳號與朋友 `/community.html` | 未登入 | |
-| `community-account` | 帳號 `#account` | 擁有者 | |
-| `community-interests` | 興趣分析 `#interests` | 有資料 | |
-| `community-friends` | 朋友與配對 `#friends` | 一位朋友、一個待接受邀請 | |
-| `community-friends-dark` | 朋友與配對 | 深色 | |
-| `community-shares` | 分享 `#shares` | 一個有效分享 | |
-| `help` | 使用說明 `/help.html` | 全文 | 未登入 |
-| `help-search` | 使用說明 | 搜尋「分享」 | 填入 `#help-search` |
+擁有者、共同編輯者、唯讀朋友、全新帳號和未登入都有對應狀態。每個 ID 的操作步驟寫在 `tools/states.mjs`。
 
-## 參考對手
-
-第一輪截一次，之後每輪重用同一組檔案（`tools/capture.mjs references`）。都是不用登入就能看到的書籤、收藏與內容整理產品：
-
-| ID | 網址 | 對應的 MyZilla 頁面 |
+| 介面 | 位置 | 狀態（ID） |
 |---|---|---|
-| `arena-explore` | https://www.are.na/explore | 主題選集列表 |
-| `arena-channel` | https://www.are.na/are-na-team/are-na-blog | 選集內容 |
-| `raindrop-home` | https://raindrop.io/ | 入口與產品介紹 |
-| `linkding-demo` | https://demo.linkding.link/bookmarks | 我的網址 |
-
-實際截到的參考圖以 `results/README.md` 的紀錄為準。
+| 入口與登入 | / | 未登入 `entry-signed-out`<br>未登入，深色 `entry-signed-out-dark`<br>展開既有存取金鑰 `entry-key-open`<br>金鑰錯誤 `entry-key-rejected` |
+| 今天 | /#home | 有資料 `home`<br>深色 `home-dark`<br>全新帳號 `home-empty`<br>載入中 `home-loading`<br>載入失敗 `home-error`<br>手機選單（只有手機） `menu-open` |
+| 我的網址 | /#bookmark | 有資料 `bookmarks`<br>深色 `bookmarks-dark`<br>還沒有收藏 `bookmarks-empty`<br>搜尋無結果 `bookmarks-no-results`<br>更多動作選單 `bookmark-menu`<br>新增 `bookmark-editor`<br>欄位錯誤 `bookmark-field-error`<br>放棄未儲存內容 `bookmark-discard`<br>建立分享連結 `bookmark-share`<br>連結已建立 `bookmark-share-created`<br>刪除確認 `bookmark-delete-confirm`<br>刪除後復原 `bookmark-delete-undo`<br>送出時登入過期 `session-expired` |
+| 我的網摘、電影、心情 | /#article、/#movie、/#mood | 網摘 `articles`<br>電影 `movies`<br>朋友分享的電影 `friend-links`<br>新增電影 `movie-editor`<br>朋友觀影概況 `movie-summary`<br>心情 `moods`<br>新增心情 `mood-editor` |
+| 待整理 | /#inbox | 有資料 `inbox`<br>已選取 `inbox-selected`<br>已略過 `inbox-dismissed`<br>沒有項目 `inbox-empty`<br>加入連結 `inbox-add`<br>從主題挑選頁面 `topic-pages`<br>加入待整理或選集 `capture-dialog` |
+| 主題選集 | /#collections | 清單 `collections`<br>清單，深色 `collections-dark`<br>還沒有選集 `collections-empty`<br>朋友分享 `collections-friends`<br>已封存 `collections-archived`<br>內容，建立者 `collection-detail`<br>內容，共同編輯者 `collection-editor`<br>內容，只能閱讀的朋友 `collection-reader`<br>建立選集 `collection-new`<br>預覽與分享 `collection-share` |
+| 搜尋紀錄、短網址、線上使用者 | /#search、/#links、/#online | 搜尋紀錄 `search-history`<br>短網址 `links`<br>沒有短網址 `links-empty`<br>線上使用者 `online` |
+| 備份與還原 | /#tools | 有資料 `tools`<br>匯入：確認 `import-confirm`<br>匯入：進行中 `import-progress`<br>匯入：完成 `import-done` |
+| 總覽 | /dashboard.html#overview | 有資料 `overview`<br>深色 `overview-dark`<br>全新帳號 `overview-empty`<br>載入中 `overview-loading`<br>載入失敗 `overview-error`<br>未登入 `dashboard-signed-out` |
+| 洞察 | /dashboard.html#insights | 主題 `insights`<br>展開依據 `insights-evidence`<br>調整主題 `insights-adjust`<br>探索路徑 `insights-paths`<br>和前一期比 `insights-changes`<br>一起出現的主題 `insights-pairs`<br>長期線索 `insights-long`<br>網站統計 `insights-sites` |
+| 歷史 | /dashboard.html#history | 有資料 `history`<br>深色 `history-dark`<br>搜尋，依頁面 `history-search`<br>搜尋，逐筆造訪 `history-search-visits`<br>展開造訪時間 `history-search-times`<br>搜尋無結果 `history-no-results` |
+| 停留時間 | /dashboard.html#recap | 近 30 天 `recap` |
+| 匯入與設定 | /dashboard.html#settings | 有資料 `settings`<br>全新帳號 `settings-empty` |
+| 帳號與朋友 | /community.html | 登入 `community-signed-out`<br>登入失敗 `community-login-error`<br>用邀請碼註冊 `community-register`<br>帳號 `community-account`<br>新金鑰只顯示一次 `community-secret`<br>興趣分析 `community-interests`<br>朋友與配對 `community-friends`<br>朋友與配對，深色 `community-friends-dark`<br>還沒有朋友 `community-friends-empty`<br>分享 `community-shares`<br>載入失敗 `community-error` |
+| 使用說明 | /help.html | 全文 `help`<br>深色 `help-dark`<br>搜尋 `help-search` |
+| 公開分享頁（伺服器輸出） | /share/…、/collection/…、/s/… | 興趣摘要 `public-interests`<br>興趣摘要，深色 `public-interests-dark`<br>選集 `public-collection`<br>選集，深色 `public-collection-dark`<br>分享已失效 `public-expired`<br>短網址已失效 `public-link-expired` |
+| 瀏覽器擴充功能 | 真實 Chromium 擴充功能 | 首次連線 `extension-setup`<br>記錄中 `extension-recording`<br>挑選分頁 `extension-tabs` |
 
 ## 重現
 
 ```bash
-# 0. 依賴與建置（load1 ≤ 10 再跑）
-nice -n 15 ionice -c3 npm ci && nice -n 15 ionice -c3 npx vite build
-# 基準：main 的介面另建到 /tmp/mz-review/web-main（git worktree + vite build --outDir）
-# 1. 合成資料：空資料庫啟動一次服務，跑 seed，關掉後把資料庫複製給每個要截的版本
-MYZILLA_DB=/tmp/mz-review/data/seed.sqlite MYZILLA_TOKEN=<32+ 字元測試金鑰> PORT=18160 node --import tsx src/index.ts &
-node docs/design-review/tools/seed.mjs http://127.0.0.1:18160 <測試金鑰> /tmp/mz-review/data/tokens.json
-# 2. 每個版本各起一個服務：MYZILLA_WEB_ROOT 指向該版本的建置結果，MYZILLA_DB 指向資料庫副本
-# 3. 截圖（一次一個瀏覽器）
-node docs/design-review/tools/capture.mjs site http://127.0.0.1:18161 /tmp/mz-review/data/tokens.json OUT_DIR
-node docs/design-review/tools/capture.mjs references /tmp/mz-review/sets/reference
-# 4. 組一輪盲測
-python3 docs/design-review/tools/make_round.py 1 OUT_DIR
+export REVIEW_DIR=/磁碟上的暫存資料夾   # 不要放在 repo 裡
+mkdir -p $REVIEW_DIR/data
+T=docs/design-review/tools
+npm run build
+# 1. 合成資料：在空資料庫啟動一次服務，跑 seed，再停掉
+bash $T/serve.sh 18160 $PWD/dist/web seed
+node $T/seed.mjs http://127.0.0.1:18160 design-review-master-token-0123456789abcdef $REVIEW_DIR/data/tokens.json
+kill "$(cat $REVIEW_DIR/data/seed.pid)"
+# 2. 每個版本用自己的介面、伺服器程式和資料庫副本；舊版在 SOURCE_ROOT 指到舊版 checkout
+bash $T/serve.sh 18161 $PWD/dist/web new
+# 3. 截圖：desktop 與 mobile 各一次，擴充功能另外拍
+node $T/capture.mjs http://127.0.0.1:18161 $REVIEW_DIR/data/tokens.json $REVIEW_DIR/shots/new desktop
+node $T/capture.mjs http://127.0.0.1:18161 $REVIEW_DIR/data/tokens.json $REVIEW_DIR/shots/new mobile
+node $T/capture-extension.mjs http://127.0.0.1:18161 $REVIEW_DIR/data/tokens.json dist/chromium $REVIEW_DIR/shots/new
+# 4. 量測：對比、按鍵大小、窄版與放大文字、鍵盤；以及同任務比較
+node $T/audit.mjs http://127.0.0.1:18161 $REVIEW_DIR/data/tokens.json
+node $T/tasks.mjs $REVIEW_DIR/data/tokens.json old=http://127.0.0.1:18162 new=http://127.0.0.1:18161
+# 5. 前後對照圖
+node $T/boards.mjs $REVIEW_DIR/shots/old $REVIEW_DIR/boards $REVIEW_DIR/shots/new
 ```

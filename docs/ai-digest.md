@@ -42,6 +42,10 @@ MYZILLA_LLM_API_KEY=<ai-gateway clients.env 中 myzilla= 的金鑰>
 
 快取只依資料判斷，不依模型：「沒有新紀錄」的檢查不含模型；已分類的頁面（以網址）與已解讀的段落（以頁面組合）一律沿用，不會因換模型或換閘道重做；週回顧的輸入雜湊包含要求的別名而非實際模型，所以閘道改了別名的對應也不會重新產生。從 `gpt-6.1-sol` 改成 `sky-quality` 會讓雜湊變一次，但只在有新紀錄時才可能重寫回顧，而有新紀錄時提示本來就會變。想讓新模型重寫本週回顧，執行 `npm run digest -- --force`（只重寫回顧，既有分類與段落解讀照舊）；要整批重新分類需手動清空 `ai_page_topics`／`ai_sessions`。
 
+## 開關
+
+擁有者可以在「匯入與設定 → AI 週回顧」關閉。設定存在 `ai_preferences`（沒有資料列時視為開啟），排程在連上 AI 閘道之前就會檢查，關閉後直接結束，`--force` 也不例外。已產生的回顧會保留。
+
 ## 資料與 API
 
 四個資料表都以 account 為鍵，原始 events 不修改：
@@ -51,7 +55,7 @@ MYZILLA_LLM_API_KEY=<ai-gateway clients.env 中 myzilla= 的金鑰>
 - `ai_sessions`：段落鍵（起始時間 + 頁面組合的雜湊）→ 解讀
 - `ai_digests`：每次產生的回顧，含期間、資料版本、輸入雜湊，以及畫面所需的引用內容
 
-`GET /api/digest` 以既有 Bearer 身分回傳該帳號最新一份回顧，尚未產生時為 `{digest:null}`。只讀，不在請求時呼叫模型。SQLite 一致性備份涵蓋這些資料表。
+`GET /api/digest` 以既有 Bearer 身分回傳該帳號最新一份回顧，尚未產生時為 `{digest:null}`。`PUT /api/digest` 只接受 `{enabled: boolean}`，裝置同步金鑰不能使用。兩者都不會在請求時呼叫模型。SQLite 一致性備份涵蓋這些資料表。
 
 ## 範圍與限制
 
