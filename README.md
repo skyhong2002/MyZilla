@@ -2,7 +2,7 @@
 
 個人瀏覽回顧：全部既有歷史、網站排行、可搜尋的造訪紀錄，以及啟用擴充功能後累積的估計前景時間。原始歷史保留在自己的伺服器，不會公開或送入 Infovore。
 
-目前部署：**https://myzilla.observe.tw** → Cloudflare Tunnel → `127.0.0.1:18140`。
+目前部署：**https://myzilla.observe.tw** 經 Cloudflare Tunnel 連至 Docker 容器中的主服務。
 
 ## 個人入口
 
@@ -42,7 +42,9 @@ npm start
 
 資料庫預設 `data/myzilla.sqlite`，金鑰透過 `Authorization: Bearer …` 驗證。公開網站提供登入介面、擴充功能下載、健康檢查與使用者主動建立的限時摘要分享；`/api/*` 一律驗證身分。搜尋引擎只會看到首頁產品介紹與使用說明：`/sitemap.xml` 僅列這兩頁並各自 canonical，`/robots.txt` 排除 `/api/` 與 `/auth/`，瀏覽回顧與帳號頁標記 noindex；私人內容的可見性規則不因 SEO 改變。開發介面可另跑 `npm run dev`。
 
-現有部署由使用者 systemd 管理：`systemctl --user status myzilla`。正式 `.env` 與 `data/client-token` 權限為 0600，均不納入 Git。請透過自己的 SSH 連線取用金鑰，然後貼入網站或擴充功能。服務只綁定 loopback，外部走既有 tunnel。
+匿名探測請用 `GET /healthz`，服務可回應時回傳 HTTP 200 和 `{"ok":true}`。既有 `/health` 另含版本資訊，常態監測仍使用這個路徑。`/api/health` 沒有對應的路由，匿名請求會被 `/api/*` 的身分驗證攔下。這些探測無法確認資料匯入進度。
+
+主服務以 Docker 執行。使用者層級的 systemd 分別以 `myzilla-digest.timer` 和 `myzilla-health-monitor.timer` 排程 AI 週回顧與健康監測。正式 `.env` 與 `data/client-token` 權限為 0600，均不納入 Git。請透過自己的 SSH 連線取用金鑰，然後貼入網站或擴充功能。主機只在 loopback 發布容器連接埠，外部走既有 tunnel。
 
 ## 全量匯入：Brave、Arc、Chrome、Dia、Zen 的所有設定檔
 
@@ -105,7 +107,7 @@ npm run test:firefox
 
 瀏覽器測試先安裝 Playwright Chromium／Firefox：`npx playwright install chromium firefox`。測試使用記憶體或獨立暫存資料庫，絕不重建正式 DB。
 
-本機部署的 `myzilla-monitor.timer` 每分鐘檢查 HTTPS、匿名 401、驗證後 API 與來源筆數，直到 **2026-09-27 11:00 Asia/Taipei**。最新結果在 `data/monitor/latest.json`，歷次結果在 `data/monitor/checks.jsonl`；只記錄統計，不記錄網址。這是健康監測，不代表已對所有瀏覽器安裝持續擷取功能。
+一次性匯入觀測的 `myzilla-monitor.timer` 曾每分鐘檢查 HTTPS、匿名 401、驗證後 API 與來源筆數，直到 **2026-09-27 11:00 Asia/Taipei**。最新結果在 `data/monitor/latest.json`，歷次結果在 `data/monitor/checks.jsonl`；只記錄統計，不記錄網址。這是健康監測，不代表已對所有瀏覽器安裝持續擷取功能。
 
 ### 獨立常態健康監測
 
@@ -122,7 +124,7 @@ python3 -m unittest discover -s tests -p 'health_monitor_test.py'
 
 探測原子寫入 `data/health-monitor/latest.json`（0600），不覆寫舊 monitor 結果；成功 exit 0，失敗 exit 1。freshness 檢查不發網路請求，缺檔、無效結果、未來時間、過期或最近探測失敗都 exit 1；`--max-age-seconds` 是保存結果的新鮮度，與瀏覽紀錄／匯入新鮮度無關。可用 `--base-url`、`--timeout-seconds` 與 `--output` 指定 HTTPS origin、單次請求逾時（預設 10 秒）及獨立輸出位置；隔離測試允許 loopback HTTP。腳本不讀取既有 Cookie 或登入設定。
 
-新增 unit 只是部署範本，尚未安裝或啟動。日後部署時僅安裝／啟用 `myzilla-health-monitor.timer`，勿重啟舊 `myzilla-monitor.timer`。常態 unit 不載入 `.env`，單次最多 45 秒；執行結果會出現在該 service journal。需由獨立的排程／監測端定期執行 freshness 檢查，才能偵測 timer 停止更新；腳本本身沒有通知傳輸。
+常態監測使用 `myzilla-health-monitor.timer`，勿重啟舊 `myzilla-monitor.timer`。常態 unit 不載入 `.env`，單次最多 45 秒；執行結果會出現在該 service journal。需由獨立的排程／監測端定期執行 freshness 檢查，才能偵測 timer 停止更新；腳本本身沒有通知傳輸。
 
 ## 範圍與後續
 

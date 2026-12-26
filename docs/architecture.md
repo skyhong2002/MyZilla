@@ -12,7 +12,7 @@
 | HTTP 共用 | 認證、安全標頭 | `src/http/base.ts` 認證、安全標頭、大小限制、錯誤；`src/http/serve.ts` 啟動與關閉 |
 | 回顧呈現 | `src/output/` | `src/ui/`，保留網頁與兩種擴充功能共用的前端 |
 | 收集工具 | YouTube 匯入與擴充功能 | 全量 SQLite importer 與 Chromium／Firefox 擴充功能 |
-| 維運 | 容器、檢查、備份、CD | Dockerfile、Compose、CI、SQLite 一致性備份；現有正式站仍為 systemd |
+| 維運 | 容器、檢查、備份、CD | Dockerfile、Compose、CI、SQLite 一致性備份；主服務以 Docker 執行 |
 
 `src/server/app.ts` 只組裝模組，`src/server/index.ts` 保留既有 systemd 入口的相容性。主服務仍包含 `/api/events`，已安裝的客戶端不需改網址。`npm run ingest` 預設使用 loopback 18141，只有健康檢查與受驗證的同步入口，不提供 UI 或查詢 API；和主服務使用同一 SQLite/WAL。它是可選擴充入口，現階段沒有另啟動正式匯入程序。
 
@@ -20,9 +20,9 @@
 
 ## 正式部署與可重現建置
 
-目前正式服務維持 `myzilla.service` 和既有 Cloudflare Tunnel，origin 為 `127.0.0.1:18140`。可用 `npm run build` 建置，`npm start` 啟動。`.env` 與 `data/` 不進 Git 或容器映像。
+目前正式主服務以 Docker 執行，對外經由 Cloudflare Tunnel。使用者層級的 systemd 負責排程 AI 週回顧和常態健康監測。本機可用 `npm run build` 建置，`npm start` 啟動。`.env` 與 `data/` 不進 Git 或容器映像。
 
-Compose 提供同一主機的容器替代部署方式，以 bind mount 明確沿用 `./data`，不建立空的替代 named volume。切換前先完成備份，確認映像測試與資料目錄擁有者；容器 UID/GID 預設 1000，可用 `MYZILLA_UID`／`MYZILLA_GID` 對齊主機。先停止 systemd 釋放 18140，再 `docker compose up -d --build`；不可同時讓兩者佔用該 port。回復時停止容器再啟動原 systemd，保留同一資料目錄。容器切換尚未執行。
+本機 Compose 範例以 bind mount 沿用 `./data`，不建立空的替代 named volume。啟動 `docker compose up -d --build` 前先完成備份，確認映像測試、資料目錄擁有者和連接埠可用。容器 UID/GID 預設 1000，可用 `MYZILLA_UID`／`MYZILLA_GID` 對齊主機。
 
 ```bash
 npm run db:backup -- data/backups/manual-YYYYMMDD.sqlite
