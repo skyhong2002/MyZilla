@@ -115,6 +115,12 @@ try {
   assert.deepEqual([...new Uint8Array(await icon.arrayBuffer()).slice(0, 4)], [0, 0, 1, 0]);
   assert.equal((await get("/missing.js")).body, "404 Not Found");
 
+  const missingApi = await fetch(base + "/api/missing", {
+    headers: { Authorization: `Bearer ${token}`, Accept: "text/html" },
+  });
+  assert.equal(missingApi.status, 404);
+  assert.equal(await missingApi.text(), "404 Not Found");
+
   const robots = await get("/robots.txt");
   assert.equal(robots.status, 200);
   assert.match(robots.headers.get("content-type"), /text\/plain/);
