@@ -4,6 +4,7 @@
 //
 // account: owner | friend | empty | none      api: normal | loading | error
 // view:    photograph the viewport only (dialogs, menus, notices)
+// digestOff: the account switched the AI digest off; the last one is kept
 // fake:    write requests answered locally so no state changes the shared DB
 export const NOW = Date.parse("2026-11-12T22:30:00+08:00");
 export const SIZES = {
@@ -29,6 +30,7 @@ export const STATES = [
   { id: "home-empty", path: "/#home", account: "empty" },
   { id: "home-loading", path: "/#home", api: "loading" },
   { id: "home-error", path: "/#home", api: "error" },
+  { id: "home-digest-off", path: "/#home", digestOff: true },
   { id: "menu-open", path: "/#home", only: "mobile", steps: [{ click: ["[data-nav-toggle]"] }], view: true },
   // Links, movies, moods
   { id: "bookmarks", path: "/#bookmark" },
@@ -84,6 +86,7 @@ export const STATES = [
   { id: "overview-empty", path: "/dashboard.html#overview", account: "empty" },
   { id: "overview-loading", path: "/dashboard.html#overview", api: "loading" },
   { id: "overview-error", path: "/dashboard.html#overview", api: "error" },
+  { id: "overview-digest-off", path: "/dashboard.html#overview", digestOff: true, scrollTo: "#ai-digest" },
   { id: "insights", path: "/dashboard.html#insights" },
   { id: "insights-evidence", path: "/dashboard.html#insights", steps: [{ click: ["#insight-map [data-evidence] summary"] }, { wait: 500 }] },
   { id: "insights-adjust", path: "/dashboard.html#insights", steps: [{ click: ["#insight-map .topic > summary"], optional: true }, { wait: 300 }, { click: ['#insight-map summary:has-text("調整這個主題")'] }] },
@@ -100,6 +103,7 @@ export const STATES = [
   { id: "history-no-results", path: "/dashboard.html?q=zzqxv#history" },
   { id: "recap", path: "/dashboard.html?range=30#recap" },
   { id: "settings", path: "/dashboard.html#settings" },
+  { id: "settings-digest", path: "/dashboard.html#settings", steps: [{ click: ["#digest-settings summary"], optional: true }] },
   { id: "settings-empty", path: "/dashboard.html#settings", account: "empty" },
   { id: "dashboard-signed-out", path: "/dashboard.html", account: "none" },
   // Account and friends (community.html)
@@ -135,7 +139,9 @@ export const EXTENSION_STATES = [
 
 // A fixed, fictional weekly digest; the real one comes from a scheduled AI job.
 export const DIGEST = {
+  enabled: true,
   digest: {
+    created: Date.parse("2026-11-12T08:00:00+08:00"),
     from: NOW - 7 * 86400000,
     to: NOW,
     headline: "這週一半時間在處理自架服務的連線問題，晚上則回到口琴與金澤行程。",

@@ -233,6 +233,29 @@ test("GET /api/digest returns the account's latest digest", async () => {
   assert.equal(digest.to - digest.from, 7 * DAY);
 });
 
+// 匯入與設定, the help page and docs/ai-digest.md list exactly these kinds of data.
+test("the model is sent titles, addresses, times, topic counts and earlier months, but no source names", async () => {
+  const db = new DatabaseSync(":memory:");
+  DigestStore.migrate(db);
+  const fake = fakeModels();
+  await runDigest(
+    new DigestStore(db, "owner"),
+    { rows: () => fixture(), revision: () => 1 },
+    fake.ask,
+  );
+  const { digest } = fake.prompts;
+  assert.match(fake.prompts["classify-1"], /harmonica\.test｜\/score｜口琴譜/);
+  assert.match(fake.prompts["sessions-1"], /10:00–10:03，3 頁/);
+  // The seven days end at the last visit, however long ago that was.
+  assert.match(digest, /期間：2026-09-13 至 2026-09-20/);
+  assert.match(digest, /【主題統計】[^]*口琴：3／3／1/);
+  assert.match(digest, /更早月份 2026-06, 2026-08/);
+  const sent = Object.values(fake.prompts).join("\n");
+  for (const name of ["Brave", "Default", "Fixture"])
+    assert.ok(!sent.includes(name), name);
+  db.close();
+});
+
 test("an account can turn the digest off, and the setting stays with the account", async () => {
   const db = new DatabaseSync(":memory:");
   const key = "k".repeat(40);
@@ -258,7 +281,18 @@ test("the scheduled job stops before any model call once the digest is off", asy
   const file = join(dir, "test.sqlite");
   const db = new DatabaseSync(file);
   DigestStore.migrate(db);
-  new DigestStore(db, "owner").setEnabled(false);
+  const store = new DigestStore(db, "owner");
+  store.setEnabled(false);
+  const kept = {
+    created: 3,
+    from: 1,
+    to: 2,
+    revision: "old",
+    inputHash: "old",
+    model: "fixture",
+    data: { headline: "關閉前的回顧" },
+  };
+  store.saveDigest(kept);
   db.close();
   // Nothing listens on this address: reaching for the gateway would fail.
   const run = spawnSync(
@@ -274,9 +308,13 @@ test("the scheduled job stops before any model call once the digest is off", asy
       },
     },
   );
+  const after = new DatabaseSync(file);
+  const { id: _id, ...latest } = new DigestStore(after, "owner").latest()!;
+  after.close();
   rmSync(dir, { recursive: true, force: true });
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.stdout, /turned off by the account/);
+  assert.deepEqual(latest, kept);
 });
 test("turning the digest off during a run stops the next model call", async () => {
   let allowed = true,

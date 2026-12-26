@@ -119,7 +119,13 @@ ${siteHeader({ page: "dashboard", active: state.view, extension, login: false, s
   </div>
   ${extension ? "" : `<div id="digest-settings" hidden>
     <h2>AI 週回顧</h2><p id="digest-status" role="status">正在讀取週回顧…</p>
-    <p>這是唯一會把瀏覽資料交給外部 AI 的功能：每天把你近 7 天的頁面標題與網址送去整理，不含頁面內文，也不處理其他人的帳號。<a href="/help.html#insights">瞭解週回顧</a></p>
+    <p>這是唯一會把瀏覽資料交給外部 AI 的功能。每天有新紀錄時，會送出從你最後一次造訪往前 7 天的頁面標題與網址、瀏覽時段和主題統計，以及更早看過同一頁的月份。不含頁面內文，也不處理其他人的帳號。<a href="/help.html#insights">瞭解週回顧</a></p>
+    <details><summary>各項資料怎麼用？</summary><ul>
+      <li><strong>標題與網址</strong>用來替頁面分主題，網址包含網站、路徑和參數。</li>
+      <li><strong>瀏覽時段</strong>是每段瀏覽的日期、起訖時間和頁數，用來推測你在做什麼。</li>
+      <li><strong>主題統計</strong>是各主題的頁數、造訪次數、活躍天數和每日前五主題，主題名稱會沿用先前的分類。</li>
+      <li><strong>更早的月份</strong>只附在這 7 天也看過、且更早至少兩個月份看過的頁面，用來找出你反覆回來的內容。</li>
+    </ul><p>關閉後不會再送出新資料，已經送出的無法收回。</p></details>
     <label class="digest-switch" hidden><input id="digest-enabled" type="checkbox" class="switch"><span>允許產生 AI 週回顧</span></label>
   </div>`}
   <div id="capture-controls" class="control-row" ${extension ? "" : "hidden"}>
@@ -152,7 +158,7 @@ ${siteHeader({ page: "dashboard", active: state.view, extension, login: false, s
     <article><a href="#recap" data-view="recap" title="查看各連結與估算門檻"><strong id="estimated-stat" data-loading>—</strong><span><span id="estimated-label">推估停留時間</span> →</span></a></article>
   </div>
   <div id="digest-placeholder" aria-hidden="true"></div>
-  <a id="digest-link" href="#ai-digest" hidden><span></span><b>看本週回顧 →</b></a>
+  <a id="digest-link" href="#ai-digest" hidden><span></span><b></b></a>
   <details class="time-note"><summary>前景時間和停留時間差在哪？</summary><p class="note">前景時間由擴充功能記錄，只算分頁真的在最前面的時候。停留時間沒有擴充功能也能算，是從兩次造訪的間隔推估。兩者分開計算，都不代表實際閱讀時間。</p></details>
   <div class="overview-columns">
     <section><div class="section-heading"><h2>經常造訪的網站</h2><div class="sort-control"><label for="metric" class="sr-only">排序依據</label><select id="metric"><option value="visits">造訪次數</option><option value="milliseconds">前景時間</option></select></div></div>
@@ -614,17 +620,25 @@ function pageList() {
     })
     .join("")}</div>`;
 }
+// The period and words behind the list on screen, so an opened page counts the same visits.
+let listed = { from: 0, to: 0, q: "" };
+const MOST_TIMES = 500;
 async function toggleTimes(button: HTMLButtonElement, all = false) {
   const panel = button.closest(".page-entry")!.querySelector<HTMLElement>(".visit-times")!;
   const open = all || button.getAttribute("aria-expanded") !== "true";
   button.setAttribute("aria-expanded", String(open));
   panel.hidden = !open;
   if (!open || (panel.dataset.loaded && !all)) return;
-  if (!all) panel.textContent = "正在讀取造訪時間…";
+  const more = panel.querySelector<HTMLButtonElement>("[data-all-times]");
+  if (all && more) {
+    panel.querySelector("[role=alert]")?.remove();
+    more.disabled = true;
+  }
+  else panel.textContent = "正在讀取造訪時間…";
   try {
-    const { from, to } = bounds();
+    const { from, to, q } = listed;
     const data = await api(
-      `/api/visits?${new URLSearchParams({ from: String(from), to: String(to), url: button.dataset.times!, offset: "0", limit: all ? "500" : "12" })}`,
+      `/api/visits?${new URLSearchParams({ from: String(from), to: String(to), q, url: button.dataset.times!, offset: "0", limit: String(all ? MOST_TIMES : 12) })}`,
     );
     const rows = data.visits as HistoryVisit[];
     panel.dataset.loaded = "1";
@@ -633,14 +647,19 @@ async function toggleTimes(button: HTMLButtonElement, all = false) {
         const at = new Date(v.visitedAt);
         return `<li><time datetime="${at.toISOString()}">${dayLabel(at)} ${clock.format(at)}</time> <small>${escape(sourceText(v, false))}</small></li>`;
       })
-      .join("")}</ul>${data.total > rows.length ? (all ? `<p>只列出最近 ${rows.length} 次，共 ${data.total.toLocaleString()} 次。</p>` : `<button type="button" data-all-times>列出全部 ${data.total.toLocaleString()} 次</button>`) : ""}`;
+      .join("")}</ul>${data.total > rows.length ? (all ? `<p>只列出最近 ${rows.length} 次，共 ${data.total.toLocaleString()} 次。</p>` : `<button type="button" data-all-times>${data.total > MOST_TIMES ? `列出最近 ${MOST_TIMES} 次` : `列出全部 ${data.total.toLocaleString()} 次`}</button>${data.total > MOST_TIMES ? `<p>共 ${data.total.toLocaleString()} 次，最多列出最近 ${MOST_TIMES} 次。</p>` : ""}`) : ""}`;
     if (all) {
       panel.tabIndex = -1;
       panel.focus({ preventScroll: true });
     }
   } catch (error) {
-    panel.innerHTML = `<p role="alert">${escape(errorMessage(error))}</p>`;
-    button.setAttribute("aria-expanded", "false");
+    const alert = `<p role="alert">${escape(errorMessage(error))}</p>`;
+    if (all && more) {
+      // The visits already listed stay, and the same button tries again.
+      more.insertAdjacentHTML("beforebegin", alert);
+      more.disabled = false;
+      more.focus({ preventScroll: true });
+    } else panel.innerHTML = `${alert}<button type="button" data-retry-times>重試</button>`;
   }
 }
 async function loadRecent(from: number, to: number) {
@@ -716,13 +735,14 @@ async function loadHistory() {
   if (!token) return;
   const version = ++searchGeneration;
   const { from, to } = bounds();
+  const q = state.query;
   $("history-feedback").classList.toggle("sr-only", !visits.length);
   $("history-feedback").textContent = visits.length ? "正在搜尋，先前結果尚未更新…" : "正在搜尋…";
   $("history-list").setAttribute("aria-busy", "true");
   updatePagination();
   try {
     const data = await api(
-      `/api/visits?${new URLSearchParams({ from: String(from), to: String(to), q: state.query, offset: String(state.offset), limit: "200", ...(listing() === "pages" ? { group: "page" } : {}) })}`,
+      `/api/visits?${new URLSearchParams({ from: String(from), to: String(to), q, offset: String(state.offset), limit: "200", ...(listing() === "pages" ? { group: "page" } : {}) })}`,
     );
     if (version !== searchGeneration) return;
     if (state.offset > 0 && state.offset >= data.total) {
@@ -731,6 +751,7 @@ async function loadHistory() {
       await loadHistory();
       return;
     }
+    listed = { from, to, q };
     visits = data.visits;
     totalMatches = data.total;
     visitTotal = data.visitTotal ?? data.total;
@@ -822,6 +843,13 @@ $("app").addEventListener("click", (event) => {
   if (times) void toggleTimes(times);
   if (target.closest("[data-all-times]"))
     void toggleTimes(target.closest(".page-entry")!.querySelector<HTMLButtonElement>("[data-times]")!, true);
+  if (target.closest("[data-retry-times]")) {
+    const entry = target.closest(".page-entry")!;
+    const opened = entry.querySelector<HTMLButtonElement>("[data-times]")!;
+    opened.setAttribute("aria-expanded", "false");
+    opened.focus({ preventScroll: true });
+    void toggleTimes(opened);
+  }
   const group = target.closest<HTMLButtonElement>("[data-group]");
   if (group && group.dataset.group !== (grouped ? "pages" : "visits")) {
     state.group = group.dataset.group as typeof state.group;

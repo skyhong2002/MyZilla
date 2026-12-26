@@ -59,7 +59,7 @@ async function photograph(state) {
       if (url.pathname === "/api/favicon") return route.fulfill({ json: { icon: null } });
       if (url.pathname === "/auth/google/config") return route.fulfill({ json: { enabled: true } });
       if (url.pathname === "/api/digest")
-        return route.fulfill({ json: account === "owner" ? DIGEST : { digest: null } });
+        return route.fulfill({ json: account === "owner" ? { ...DIGEST, enabled: !state.digestOff } : { digest: null } });
       if (state.fake && write) {
         if (state.fake === "hang") return;
         if (request.method() === "DELETE") deleted.add(url.pathname.split("/").pop());

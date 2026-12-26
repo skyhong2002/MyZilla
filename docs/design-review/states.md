@@ -21,18 +21,18 @@
 | 介面 | 位置 | 狀態（ID） |
 |---|---|---|
 | 入口與登入 | / | 未登入 `entry-signed-out`<br>未登入，深色 `entry-signed-out-dark`<br>展開既有存取金鑰 `entry-key-open`<br>金鑰錯誤 `entry-key-rejected` |
-| 今天 | /#home | 有資料 `home`<br>深色 `home-dark`<br>全新帳號 `home-empty`<br>載入中 `home-loading`<br>載入失敗 `home-error`<br>手機選單（只有手機） `menu-open` |
+| 今天 | /#home | 有資料 `home`<br>深色 `home-dark`<br>AI 週回顧已關閉 `home-digest-off`<br>全新帳號 `home-empty`<br>載入中 `home-loading`<br>載入失敗 `home-error`<br>手機選單（只有手機） `menu-open` |
 | 我的網址 | /#bookmark | 有資料 `bookmarks`<br>深色 `bookmarks-dark`<br>還沒有收藏 `bookmarks-empty`<br>搜尋無結果 `bookmarks-no-results`<br>更多動作選單 `bookmark-menu`<br>新增 `bookmark-editor`<br>欄位錯誤 `bookmark-field-error`<br>放棄未儲存內容 `bookmark-discard`<br>建立分享連結 `bookmark-share`<br>連結已建立 `bookmark-share-created`<br>刪除確認 `bookmark-delete-confirm`<br>刪除後復原 `bookmark-delete-undo`<br>送出時登入過期 `session-expired` |
 | 我的網摘、電影、心情 | /#article、/#movie、/#mood | 網摘 `articles`<br>電影 `movies`<br>朋友分享的電影 `friend-links`<br>新增電影 `movie-editor`<br>朋友觀影概況 `movie-summary`<br>心情 `moods`<br>新增心情 `mood-editor` |
 | 待整理 | /#inbox | 有資料 `inbox`<br>已選取 `inbox-selected`<br>已略過 `inbox-dismissed`<br>沒有項目 `inbox-empty`<br>加入連結 `inbox-add`<br>從主題挑選頁面 `topic-pages`<br>加入待整理或選集 `capture-dialog` |
 | 主題選集 | /#collections | 清單 `collections`<br>清單，深色 `collections-dark`<br>還沒有選集 `collections-empty`<br>朋友分享 `collections-friends`<br>已封存 `collections-archived`<br>內容，建立者 `collection-detail`<br>內容，共同編輯者 `collection-editor`<br>內容，只能閱讀的朋友 `collection-reader`<br>建立選集 `collection-new`<br>預覽與分享 `collection-share` |
 | 搜尋紀錄、短網址、線上使用者 | /#search、/#links、/#online | 搜尋紀錄 `search-history`<br>短網址 `links`<br>沒有短網址 `links-empty`<br>線上使用者 `online` |
 | 備份與還原 | /#tools | 有資料 `tools`<br>匯入：確認 `import-confirm`<br>匯入：進行中 `import-progress`<br>匯入：完成 `import-done` |
-| 總覽 | /dashboard.html#overview | 有資料 `overview`<br>深色 `overview-dark`<br>全新帳號 `overview-empty`<br>載入中 `overview-loading`<br>載入失敗 `overview-error`<br>未登入 `dashboard-signed-out` |
+| 總覽 | /dashboard.html#overview | 有資料 `overview`<br>深色 `overview-dark`<br>AI 週回顧已關閉 `overview-digest-off`<br>全新帳號 `overview-empty`<br>載入中 `overview-loading`<br>載入失敗 `overview-error`<br>未登入 `dashboard-signed-out` |
 | 洞察 | /dashboard.html#insights | 主題 `insights`<br>展開依據 `insights-evidence`<br>調整主題 `insights-adjust`<br>探索路徑 `insights-paths`<br>和前一期比 `insights-changes`<br>一起出現的主題 `insights-pairs`<br>長期線索 `insights-long`<br>網站統計 `insights-sites` |
 | 歷史 | /dashboard.html#history | 有資料 `history`<br>深色 `history-dark`<br>搜尋，依頁面 `history-search`<br>搜尋，逐筆造訪 `history-search-visits`<br>展開造訪時間 `history-search-times`<br>搜尋無結果 `history-no-results` |
 | 停留時間 | /dashboard.html#recap | 近 30 天 `recap` |
-| 匯入與設定 | /dashboard.html#settings | 有資料 `settings`<br>全新帳號 `settings-empty` |
+| 匯入與設定 | /dashboard.html#settings | 有資料 `settings`<br>AI 週回顧的資料說明 `settings-digest`<br>全新帳號 `settings-empty` |
 | 帳號與朋友 | /community.html | 登入 `community-signed-out`<br>登入失敗 `community-login-error`<br>用邀請碼註冊 `community-register`<br>帳號 `community-account`<br>新金鑰只顯示一次 `community-secret`<br>興趣分析 `community-interests`<br>朋友與配對 `community-friends`<br>朋友與配對，深色 `community-friends-dark`<br>還沒有朋友 `community-friends-empty`<br>分享 `community-shares`<br>載入失敗 `community-error` |
 | 使用說明 | /help.html | 全文 `help`<br>深色 `help-dark`<br>搜尋 `help-search` |
 | 公開分享頁（伺服器輸出） | /share/…、/collection/…、/s/… | 興趣摘要 `public-interests`<br>興趣摘要，深色 `public-interests-dark`<br>選集 `public-collection`<br>選集，深色 `public-collection-dark`<br>分享已失效 `public-expired`<br>短網址已失效 `public-link-expired` |

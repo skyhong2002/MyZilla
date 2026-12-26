@@ -121,7 +121,10 @@ export function aiDigest(api: Api) {
         permitRow!.hidden = false;
       }
     }
+    // A kept digest is not this week's once the account has turned the job off.
+    const title = enabled ? "本週回顧" : "最後一份回顧";
     jump.querySelector("span")!.textContent = d?.headline ?? "";
+    jump.querySelector("b")!.textContent = `看${title} →`;
     if (!d) {
       root.replaceChildren();
       return;
@@ -129,10 +132,10 @@ export function aiDigest(api: Api) {
     const observation = (title: string, text: string, ids: string[]) =>
       `<section><h3>${esc(title)}</h3><p>${esc(text)}</p>${evidence(ids, d.refs)}</section>`;
     root.innerHTML = `<article>
-      <header><h2>本週回顧</h2><small>${day(d.from)} 至 ${day(d.to - 1)} · ${d.stats.visits.toLocaleString()} 次造訪</small>
+      <header><h2>${title}</h2><small>${day(d.from)} 至 ${day(d.to - 1)} · ${d.stats.visits.toLocaleString()} 次造訪</small>
         <p class="digest-headline">${esc(d.headline)}</p>
         ${d.question ? `<p class="digest-question"><small>想問你</small>${esc(d.question)}</p>` : ""}
-        <p class="method-note">${enabled ? "每天 08:00 若有新紀錄，會把你近 7 天的頁面標題與網址交給外部 AI 整理，不含內文。" + (permit ? '可以到<a href="#settings" data-view="settings">匯入與設定</a>關閉。' : "可以在 MyZilla 網站的「匯入與設定」關閉。") : "AI 週回顧已關閉，這是最後一份。"}<a href="/help.html#insights">如何產生？</a></p></header>
+        <p class="method-note">${enabled ? "每天 08:00 若有新紀錄，會把最近 7 天的頁面標題與網址、瀏覽時段和主題統計，以及更早看過同一頁的月份交給外部 AI 整理，不含內文。" + (permit ? '可以到<a href="#settings" data-view="settings">匯入與設定</a>關閉。' : "可以在 MyZilla 網站的「匯入與設定」關閉。") : "AI 週回顧已關閉，不會再送出資料。這是關閉前由外部 AI 整理的最後一份。"}<a href="/help.html#insights">如何產生？</a></p></header>
       <div class="digest-body">${d.observations.map((o: any) => observation(o.title, o.text, o.evidence)).join("")}
       ${
         d.threads.length

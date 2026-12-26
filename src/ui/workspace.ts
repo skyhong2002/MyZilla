@@ -110,14 +110,14 @@ export async function hydrateHome(api: Api, valid: () => boolean) {
   }
 }
 // Short form of the AI weekly digest; the full text and its evidence live on the dashboard overview.
-function homeDigest(d: any) {
+function homeDigest(d: any, enabled: boolean) {
   if (!d) return "";
   const day = (n: number) =>
     new Date(n).toLocaleDateString("zh-TW", {
       month: "numeric",
       day: "numeric",
     });
-  return `<section class="home-digest"><h2>${icon("spark")}本週回顧</h2><p class="home-digest-headline">${esc(d.headline)}</p><div class="home-digest-more"><ul>${d.observations.map((o: any) => `<li>${esc(o.title)}</li>`).join("")}</ul>${d.threads.length ? `<p class="home-digest-threads"><strong>值得繼續</strong>${d.threads.map((t: any) => esc(t.title)).join("、")}</p>` : ""}</div><p class="note">${day(d.from)}–${day(d.to - 1)}。由外部 AI 依頁面標題與網址整理，不讀內文。<a href="/help.html#insights">如何產生？</a></p><a class="button" href="/dashboard.html#overview">看完整回顧與依據</a></section>`;
+  return `<section class="home-digest"><h2>${icon("spark")}${enabled ? "本週回顧" : "最後一份回顧"}</h2>${enabled ? "" : "<p class=\"note\"><strong>AI 週回顧已關閉</strong>，不會再更新。</p>"}<p class="home-digest-headline">${esc(d.headline)}</p><div class="home-digest-more"><ul>${d.observations.map((o: any) => `<li>${esc(o.title)}</li>`).join("")}</ul>${d.threads.length ? `<p class="home-digest-threads"><strong>值得繼續</strong>${d.threads.map((t: any) => esc(t.title)).join("、")}</p>` : ""}</div><p class="note">${day(d.from)}–${day(d.to - 1)}，${d.created ? `${day(d.created)} ` : ""}由外部 AI 整理，不讀內文。<a href="/help.html#insights">如何產生？</a></p><a class="button" href="/dashboard.html#overview">看完整回顧與依據</a></section>`;
 }
 export async function loadWorkspace(kind: string, api: Api) {
   const p = new URL(location.href).searchParams,
@@ -141,6 +141,7 @@ export async function loadWorkspace(kind: string, api: Api) {
       bookmarks,
       recent,
       digest: digest?.digest,
+      digestEnabled: digest?.enabled !== false,
       failed: results.some((r) => r.status === "rejected"),
     };
   }
@@ -239,7 +240,7 @@ export function workspace(kind: string, data: any) {
     return `<div data-workspace class="daily-home">${homeTop()}
     ${data.failed ? `<p role="alert">部分內容尚未讀取。${action("retry", "重試")}</p>` : ""}
     ${blank ? startGuide() : `<div class="home-columns"><div class="home-main">${section("常用收藏", '<a href="/#bookmark">管理</a>', shortcuts)}${section("接著上次看", '<a href="/dashboard.html#history">全部歷史</a>', resume + groupedHistory)}${section("持續關注的線索", '<a href="/dashboard.html#insights">全部洞察</a>', '<div data-home-insights aria-label="關注線索"><p class="note">正在整理關注線索，可以先使用上方的入口。</p></div>')}</div>
-    ${homeDigest(data.digest)}<div class="home-aside">${section(`待整理${data.inbox?.total ? ` <small>${data.inbox.total}</small>` : ""}`, '<a href="/#inbox">全部</a>', inbox + `<div class="home-more">${action("paste", "加入連結")}</div>`)}${section("繼續整理", '<a href="/#collections">所有選集</a>', own)}${section("朋友正在分享", '<a href="/?audience=friends#collections">探索</a>', friends)}</div></div>`}
+    ${homeDigest(data.digest, data.digestEnabled)}<div class="home-aside">${section(`待整理${data.inbox?.total ? ` <small>${data.inbox.total}</small>` : ""}`, '<a href="/#inbox">全部</a>', inbox + `<div class="home-more">${action("paste", "加入連結")}</div>`)}${section("繼續整理", '<a href="/#collections">所有選集</a>', own)}${section("朋友正在分享", '<a href="/?audience=friends#collections">探索</a>', friends)}</div></div>`}
 </div>`;
   }
   if (kind === "inbox") {

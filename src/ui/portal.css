@@ -1018,9 +1018,11 @@ form [role="alert"]:not(:empty) {
     order: -1;
     padding: var(--s-4);
   }
-  .home-digest-more,
-  .home-digest .note {
+  .home-digest-more {
     display: none;
+  }
+  .home-digest .note {
+    margin: 0 0 var(--s-3);
   }
   .home-digest-headline {
     margin: var(--s-1) 0 var(--s-3);
