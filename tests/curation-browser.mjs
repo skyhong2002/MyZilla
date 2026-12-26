@@ -108,7 +108,7 @@ try {
   });
   await page.goto(base);
   await expect(
-    page.getByRole("heading", { name: "今天，從這裡開始。" }),
+    page.getByRole("heading", { name: /^今天/, level: 1 }),
   ).toBeVisible();
   await expect(page.locator(".launch-tile")).toHaveCount(1);
   await expect(page.locator(".launch-tile .favicon-loaded img")).toHaveCount(1);
@@ -183,11 +183,13 @@ try {
       "/help.html",
     ]) {
       await page.goto(base + path);
-      await expect(page.locator(".app-brand-row")).toBeVisible();
+      // The brand sits in the sidebar on wide screens and the top bar on phones.
+      const brand = page.locator(".app-wordmark").filter({ visible: true });
+      await expect(brand).toHaveCount(1);
       let frame;
       await expect
         .poll(async () => {
-          frame = await page.locator(".app-brand-row").boundingBox();
+          frame = await brand.boundingBox();
           return !!frame;
         })
         .toBe(true);
@@ -210,10 +212,7 @@ try {
   }
   await page.setViewportSize({ width: 1360, height: 1000 });
   await page.goto(base);
-  const metadata = page
-    .locator(".resume-card")
-    .first()
-    .locator(".resume-domain");
+  const metadata = page.locator(".resume-card").first();
   const iconBox = await metadata.locator(".link-favicon").boundingBox();
   const hostBox = await metadata.locator(".resume-host").boundingBox();
   assert.ok(
@@ -229,13 +228,13 @@ try {
           "A deliberately long title that wraps across two lines to check that actions stay aligned with the adjacent short title"),
     );
   const actions = await page
-    .locator(".resume-card .actions")
+    .locator(".resume-card .row-actions")
     .evaluateAll((nodes) =>
-      nodes.slice(0, 2).map((node) => node.getBoundingClientRect().bottom),
+      nodes.slice(0, 2).map((node) => node.getBoundingClientRect().right),
     );
   assert.ok(
     Math.abs(actions[0] - actions[1]) < 1,
-    "card actions align despite differing title lengths",
+    "row actions stay in one column despite differing title lengths",
   );
   await page.reload();
   const popupPromise = page.waitForEvent("popup");
@@ -355,7 +354,7 @@ try {
   await expect(page.locator(".ux-confirm")).toBeVisible();
   await page
     .locator(".ux-confirm")
-    .getByRole("button", { name: "取消", exact: true })
+    .getByRole("button", { name: "繼續編輯", exact: true })
     .click();
   await expect(dialog.locator('[name="title"]')).toHaveValue("還沒寫完");
   await page.keyboard.press("Escape");

@@ -1,3 +1,4 @@
+import { publicPage, snapshotDate, unavailable } from "../http/public-page";
 import type { Hono } from "hono";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
@@ -574,13 +575,26 @@ export function registerCuration(app: Hono, registry: Registry) {
     c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
     const row = db
       .prepare(
-        "SELECT snapshot FROM curation_shares WHERE hash=? AND expires>?",
+        "SELECT snapshot,created FROM curation_shares WHERE hash=? AND expires>?",
       )
       .get(digest(c.req.param("token")), Date.now());
-    if (!row) return c.text("這份分享已到期或已撤銷。", 404);
+    if (!row) return c.html(unavailable("這份分享不存在、已到期或已撤銷。"), 404);
     const s = JSON.parse(row.snapshot as string);
-    return c.html(
-      `<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${xml(s.title)} · MyZilla</title><style>body{font:17px/1.8 system-ui;background:#f3f6fd;color:#253d4e;max-width:780px;margin:auto;padding:32px 20px}a{color:#245f85;overflow-wrap:anywhere}article{background:white;border:1px solid #c2d3df;border-radius:12px;padding:22px;margin:18px 0}p{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#627580}</style><a href="/">MyZilla</a><h1>${xml(s.title)}</h1><p>${xml(s.description)}</p><small>${s.tags.map(xml).join(" · ")} · ${s.items.length} 個連結</small>${s.items.map((v: any, i: number) => `<article><small>${i + 1}</small><h2><a href="${xml(v.url)}" target="_blank" rel="noopener noreferrer">${xml(v.title)}</a></h2><p>${xml(v.note)}</p></article>`).join("")}<p><small>這是建立者選擇發布的選集快照。</small></p></html>`,
-    );
+    const items = s.items.map((item: z.infer<typeof resource>) => {
+      const url = webUrl(item.url);
+      const title = xml(item.title);
+      const heading = url
+        ? `<a href="${xml(url)}" target="_blank" rel="noopener noreferrer">${title}</a>`
+        : title;
+      return `<li><h2>${heading}</h2>${url ? `<small>${xml(new URL(url).hostname.replace(/^www\./, ""))}</small>` : ""}
+        ${item.note ? `<p>${xml(item.note)}</p>` : ""}</li>`;
+    });
+    return c.html(publicPage(s.title, `
+      <h1>${xml(s.title)}</h1>
+      <small>由選集建立者分享 · ${snapshotDate(Number(row.created))} 的快照 · ${items.length} 個連結</small>
+      ${s.description ? `<p>${xml(s.description)}</p>` : ""}
+      ${s.tags.length ? `<div class="tags">${s.tags.map((t: string) => `<span>${xml(t)}</span>`).join("")}</div>` : ""}
+      <ol>${items.join("")}</ol>
+      <footer>這份快照只包含建立者選擇發布的內容，不含瀏覽紀錄或共同編輯者名單。後續編輯不會更新這份快照。</footer>`));
   });
 }

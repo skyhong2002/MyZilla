@@ -39,6 +39,12 @@ const paths = {
   intersect: '<circle cx="9" cy="12" r="7"/><circle cx="15" cy="12" r="7"/>',
   globe:
     '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+  grid: '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><rect x="3" y="14" width="8" height="7" rx="1.5"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
+  open: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
+  star: '<path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1 6.3-5.5-3-5.5 3 1-6.3L3 9.7l6.2-.9Z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 3M12 17h.01"/>',
 } as const;
 export type IconName = keyof typeof paths;
@@ -51,7 +57,7 @@ const labels: [RegExp, IconName][] = [
   [/^(我的入口|今日入口|今天)$/, "home"],
   [/^(主題選集|我的與共同編輯|所有選集)/, "layers"],
   [/^(待整理|加入待整理|回到待整理)/, "inbox"],
-  [/^(瀏覽回顧|瀏覽記錄|瀏覽歷史|歷史|回顧|長期線索)/, "clock"],
+  [/^(瀏覽回顧|瀏覽紀錄|瀏覽歷史|歷史|回顧|長期線索)/, "clock"],
   [/^(洞察|興趣|我的探索|挑選相關|探索朋友)/, "compass"],
   [/^(我的網址|放進|留到|先保留)/, "bookmark"],
   [/^我的網摘/, "article"],
@@ -81,11 +87,11 @@ export function installIcons(root: HTMLElement) {
   let scheduled = false;
   const decorate = () => {
     scheduled = false;
-    for (const node of root.querySelectorAll<HTMLElement>("nav a,button,h2")) {
+    for (const node of root.querySelectorAll<HTMLElement>("nav a,button")) {
       if (node.querySelector("svg") || node.classList.contains("site-icon"))
         continue;
       // Date-range buttons are words, not destinations.
-      if (node.closest(".period")) continue;
+      if (node.closest(".period, .section-tabs, .insight-jumps")) continue;
       const text = node.textContent?.trim() ?? "";
       const name = labels.find(([pattern]) => pattern.test(text))?.[1];
       if (name) node.insertAdjacentHTML("afterbegin", icon(name));

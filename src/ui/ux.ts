@@ -66,13 +66,16 @@ export function confirmAction(
   title: string,
   description: string,
   verb = "確認",
+  // Most confirmations guard something that is lost or cut off; those are red.
+  danger = true,
+  cancel = "取消",
 ): Promise<boolean> {
   const opener = document.activeElement as HTMLElement;
   const dialog = document.createElement("dialog");
   dialog.className = "ux-confirm";
   dialog.setAttribute("aria-labelledby", "ux-confirm-title");
   dialog.setAttribute("aria-describedby", "ux-confirm-description");
-  dialog.innerHTML = `<h2 id="ux-confirm-title">${escapeText(title)}</h2><p id="ux-confirm-description">${escapeText(description)}</p><div class="actions"><button data-cancel autofocus>取消</button><button data-confirm class="primary">${escapeText(verb)}</button></div>`;
+  dialog.innerHTML = `<h2 id="ux-confirm-title">${escapeText(title)}</h2><p id="ux-confirm-description">${escapeText(description)}</p><div class="actions"><button data-cancel autofocus>${escapeText(cancel)}</button><button data-confirm class="${danger ? "danger" : "primary"}">${escapeText(verb)}</button></div>`;
   const stopIcons = installIcons(dialog);
   dialog.addEventListener("close", stopIcons, { once: true });
   document.body.append(dialog);
@@ -187,14 +190,17 @@ export async function discardChanges(root: ParentNode) {
     !isDirty(root) ||
     (await confirmAction(
       "放棄尚未儲存的變更？",
-      "離開後，本次輸入不會儲存。你也可以取消，繼續編輯。",
+      "離開後，這次輸入的內容不會儲存。",
       "放棄變更",
+      true,
+      "繼續編輯",
     ))
   );
 }
 export function installUX(root: HTMLElement) {
   installIcons(root);
   installNavToggle();
+  installRowMenus(root);
   installFavicons(root);
   root.addEventListener("input", (e) => {
     const input = e.target as HTMLInputElement;
@@ -318,7 +324,7 @@ export function reauthenticate(account: string): Promise<boolean> {
     const dialog = document.createElement("dialog");
     dialog.className = "ux-confirm";
     dialog.setAttribute("aria-labelledby", "reauth-title");
-    dialog.innerHTML = `<h2 id="reauth-title">登入已過期</h2><p>輸入仍保留。請登入原帳號，再重新送出剛才的操作。</p><form data-reauth="password"><label>帳號<input name="handle" required autocomplete="username"></label><label>密碼<input name="password" type="password" required autocomplete="current-password"></label><button>重新登入</button></form><details><summary>使用原始存取金鑰</summary><form data-reauth="key"><label>存取金鑰<input name="token" type="password" required minlength="32" autocomplete="off"></label><button>驗證金鑰</button></form></details><p role="alert"></p><button data-cancel>取消，保留輸入</button>`;
+    dialog.innerHTML = `<h2 id="reauth-title">登入已過期</h2><p>輸入仍保留。請登入原帳號，再重新送出剛才的操作。</p><p role="alert"></p><details><summary>使用原始存取金鑰</summary><form data-reauth="key"><label>存取金鑰<input name="token" type="password" required minlength="32" autocomplete="off"></label><button>驗證金鑰</button></form></details><form data-reauth="password"><label>帳號<input name="handle" required autofocus autocomplete="username"></label><label>密碼<input name="password" type="password" required autocomplete="current-password"></label><div class="actions dialog-actions"><button type="button" data-cancel>取消，保留輸入</button><button class="primary">重新登入</button></div></form>`;
     const finish = (ok: boolean) => {
       dialog.close();
       dialog.remove();
@@ -380,36 +386,72 @@ export function reauthenticate(account: string): Promise<boolean> {
   return authentication;
 }
 
-// Phones fold the primary navigation behind one "選單" button in the header.
+// "⋯" menus: close after an action, on a click elsewhere or on Escape, and open
+// upwards when they would end behind the tab bar.
+function installRowMenus(root: HTMLElement) {
+  root.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement;
+    for (const menu of root.querySelectorAll<HTMLDetailsElement>(
+      ".more-menu[open]",
+    ))
+      if (!menu.contains(target) || target.closest(".menu :is(a, button)"))
+        menu.open = false;
+  });
+  root.addEventListener(
+    "toggle",
+    (event) => {
+      const menu = event.target as HTMLDetailsElement;
+      if (!menu.matches(".more-menu") || !menu.open) return;
+      menu.classList.remove("opens-up");
+      const box = menu.querySelector(".menu")!.getBoundingClientRect();
+      menu.classList.toggle("opens-up", box.bottom > innerHeight - 72);
+    },
+    true,
+  );
+  root.addEventListener("keydown", (event) => {
+    const menu = (event.target as HTMLElement).closest<HTMLDetailsElement>(
+      ".more-menu[open]",
+    );
+    if (event.key !== "Escape" || !menu) return;
+    menu.open = false;
+    menu.querySelector("summary")!.focus();
+  });
+}
+
+// Phones open the sidebar as a sheet from the "選單" tab. While it is open the
+// page behind it is inert, and closing returns focus to the tab.
 let navToggleInstalled = false;
 export function installNavToggle() {
   if (navToggleInstalled) return;
   navToggleInstalled = true;
-  const setOpen = (button: HTMLElement, open: boolean) => {
+  const setOpen = (open: boolean) => {
+    const button = document.querySelector<HTMLElement>("[data-nav-toggle]");
+    const header = button?.closest(".app-header");
+    if (!button || !header) return;
     button.setAttribute("aria-expanded", String(open));
-    button.closest(".app-header")?.classList.toggle("nav-open", open);
+    header.classList.toggle("nav-open", open);
+    for (const el of document.querySelectorAll<HTMLElement>(
+      "main, .app-topbar, .tab-bar",
+    ))
+      el.inert = open;
+    if (open) header.querySelector<HTMLElement>(".nav-close")?.focus();
+    else button.focus({ preventScroll: true });
   };
+  const isOpen = () => !!document.querySelector(".app-header.nav-open");
   document.addEventListener("click", (event) => {
     const target = event.target as HTMLElement;
-    const button = target.closest<HTMLElement>("[data-nav-toggle]");
-    if (button) {
-      setOpen(button, button.getAttribute("aria-expanded") !== "true");
-      return;
-    }
-    const open = document.querySelector<HTMLElement>(
-      '[data-nav-toggle][aria-expanded="true"]',
-    );
-    if (open && (target.closest("#primary-nav a") || !target.closest(".app-header")))
-      setOpen(open, false);
+    if (target.closest("[data-nav-toggle]")) setOpen(true);
+    else if (
+      isOpen() &&
+      (target.closest("[data-nav-close]") || target.closest("#primary-nav a"))
+    )
+      setOpen(false);
   });
   document.addEventListener("keydown", (event) => {
-    const open = document.querySelector<HTMLElement>(
-      '[data-nav-toggle][aria-expanded="true"]',
-    );
-    if (event.key === "Escape" && open) {
-      setOpen(open, false);
-      open.focus();
-    }
+    if (event.key === "Escape" && isOpen()) setOpen(false);
+  });
+  // Turning the phone or widening the window shows the sidebar itself.
+  matchMedia("(max-width: 960px)").addEventListener("change", (event) => {
+    if (!event.matches && isOpen()) setOpen(false);
   });
 }
-

@@ -497,7 +497,17 @@ export function analyze(
         .filter(([, n]) => n >= 2)
         .sort((a, b) => b[1] - a[1])[0];
       if (!shared) return;
+      // The shown pages are the ones about the topic; the rest is counted.
+      const about = unique.filter((r) =>
+        [...documents.get(key(new URL(r.url)))!.tags].some(
+          (label) => id(label) === shared[0],
+        ),
+      );
       paths.push({
+        related: about
+          .slice(0, 5)
+          .map((r) => ({ url: r.url, title: r.title, at: r.visitedAt })),
+        others: unique.length - Math.min(about.length, 5),
         id: id(JSON.stringify(chain.map((r) => [r.deviceId, r.id]))),
         topic: topics.find((t) => t.id === shared[0])!.label,
         start: chain[0].visitedAt,

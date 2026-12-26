@@ -64,8 +64,30 @@ try {
   await page
     .getByRole("heading", { name: "研究書籤 <img src=x>", exact: true })
     .waitFor();
-  await page.getByRole("button", { name: "開啟網址 ↗", exact: true }).click();
+  // Opening from the title goes straight to the site and is still counted.
+  const opened = page.waitForEvent("popup");
+  await page
+    .getByRole("link", { name: "研究書籤 <img src=x>", exact: true })
+    .click();
+  await (await opened).close();
   await page.getByText("1 次開啟", { exact: false }).waitFor();
+  // A slow count must not redraw the page under an editor opened meanwhile.
+  await page.route("**/open", async (route) => {
+    await new Promise((r) => setTimeout(r, 600));
+    await route.continue();
+  });
+  const again = page.waitForEvent("popup");
+  await page
+    .getByRole("link", { name: "研究書籤 <img src=x>", exact: true })
+    .click();
+  await (await again).close();
+  await page.getByRole("button", { name: "新增網址", exact: true }).click();
+  await dialog.locator('[name="title"]').fill("還沒寫完");
+  await page.getByText("2 次開啟", { exact: false }).waitFor();
+  assert.equal(await dialog.locator('[name="title"]').inputValue(), "還沒寫完");
+  await dialog.getByRole("button", { name: "取消", exact: true }).click();
+  await page.locator(".ux-confirm").getByRole("button", { name: "放棄變更", exact: true }).click();
+  await page.unroute("**/open");
   await page.locator(".more-menu summary").first().click();
   await page.getByRole("button", { name: "建立分享連結", exact: true }).click();
   await dialog.getByRole("button", { name: "建立連結", exact: true }).click();
@@ -94,7 +116,7 @@ try {
   await dialog.locator('[name="wishlist"]').check();
   await dialog.getByRole("button", { name: "儲存", exact: true }).click();
   await page
-    .getByText("評分 9/10 · 看過 2 次 · 願望清單 · 收藏：DVD", { exact: true })
+    .getByText("願望清單 · 看過 2 次 · 收藏：DVD", { exact: true })
     .waitFor();
   await page.locator(".more-menu summary").first().click();
   await page.getByRole("button", { name: "朋友觀影概況", exact: true }).click();
@@ -102,14 +124,17 @@ try {
     .getByText("1 人收藏此片 · 1 人評分 · 平均 9/10", { exact: true })
     .waitFor();
   await dialog.getByRole("button", { name: "關閉", exact: true }).click();
+  await page.getByRole("link", { name: "搜尋紀錄", exact: true }).click();
   await page
     .locator('[data-form="search"] [name="query"]')
     .fill("fixture only");
   await page.getByRole("button", { name: "搜尋並記錄", exact: true }).click();
-  await page.getByText("fixture only", { exact: true }).waitFor();
+  await page
+    .getByRole("heading", { name: "fixture only", exact: true })
+    .waitFor();
   await page.getByRole("button", { name: "再次搜尋", exact: true }).click();
   await page.getByText(/Google · 2 次/).waitFor();
-  await page.getByRole("link", { name: "匯入與工具", exact: true }).click();
+  await page.getByRole("link", { name: "備份與還原", exact: true }).click();
   const downloaded = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "下載 JSON 備份", exact: true })
@@ -127,7 +152,7 @@ try {
     .locator(".ux-confirm")
     .getByRole("button", { name: "開始匯入", exact: true })
     .click();
-  await page.getByText(/匯入完成：接受 2、拒收 0/).waitFor();
+  await page.getByText(/已匯入 2 筆。/).waitFor();
   const rssDownload = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "下載私人書籤 RSS", exact: true })
@@ -156,8 +181,8 @@ try {
     fullPage: true,
   });
   await page
-    .locator(".quick-nav")
-    .getByRole("link", { name: "我的心情", exact: true })
+    .locator(".section-tabs")
+    .getByRole("link", { name: "心情", exact: true })
     .click();
   await page.getByRole("button", { name: "新增心情", exact: true }).click();
   await dialog.locator('[name="title"]').fill("今天的心情");

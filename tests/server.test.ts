@@ -201,3 +201,57 @@ test("standalone ingestion shares storage, authentication and replay semantics w
     db.close();
   }
 });
+test("history can list each page once, with its visits on request", async () => {
+  const { db, app } = setup();
+  const headers = {
+    authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
+  };
+  const visit = (n: number, url: string, title: string) => ({
+    ...event,
+    id: `visit:p${n}`,
+    sourceVisitId: String(n),
+    url,
+    title,
+    visitedAt: 100 + n,
+  });
+  await app.request("/api/events", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      deviceId,
+      source,
+      events: [
+        visit(1, "https://a.test/", "口琴 舊標題"),
+        visit(2, "https://b.test/", "口琴 B"),
+        visit(3, "https://a.test/", "口琴 新標題"),
+        visit(4, "https://a.test/more", "口琴 另一頁"),
+        visit(5, "https://c.test/", "無關"),
+        visit(6, "", "空白網址"),
+      ],
+    }),
+  });
+  const get = async (query: string) =>
+    (await app.request(`/api/visits?from=0&to=1000&${query}`, { headers })).json();
+  const pages = await get("q=口琴&group=page");
+  assert.equal(pages.total, 3);
+  assert.equal(pages.visitTotal, 4);
+  // Newest first, each with the title of its latest visit.
+  assert.deepEqual(
+    pages.visits.map((v: any) => [v.url, v.title, v.times]),
+    [
+      ["https://a.test/more", "口琴 另一頁", 1],
+      ["https://a.test/", "口琴 新標題", 2],
+      ["https://b.test/", "口琴 B", 1],
+    ],
+  );
+  const second = await get("q=口琴&group=page&limit=1&offset=1");
+  assert.equal(second.total, 3);
+  assert.equal(second.visits[0].url, "https://a.test/");
+  // An exact address, not every address that contains it.
+  assert.equal((await get("url=https://a.test/")).total, 2);
+  assert.equal((await get("url=")).total, 1);
+  assert.equal((await get("")).total, 6);
+  assert.equal((await get("q=口琴")).total, 4);
+  db.close();
+});

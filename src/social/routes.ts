@@ -1,16 +1,10 @@
+import { publicPage, snapshotDate, unavailable } from "../http/public-page";
 import type { Hono } from "hono";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { Registry, digest, secret } from "../accounts/registry";
 import { analyze, categories, compare, summary } from "./analysis";
-const escape = (s: string) =>
-  s.replace(
-    /[&<>"']/g,
-    (ch) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        ch
-      ]!,
-  );
+import { xml } from "../portal/model";
 export function registerSocial(app: Hono, registry: Registry) {
   const db = registry.db;
   app.get("/api/community/interests", (c) =>
@@ -195,12 +189,28 @@ export function registerSocial(app: Hono, registry: Registry) {
     const row = db
       .prepare("SELECT snapshot FROM shares WHERE hash=? AND expires>?")
       .get(digest(c.req.param("token")), Date.now());
-    if (!row) return c.text("此分享不存在、已撤銷或已到期。", 404);
+    if (!row) return c.html(unavailable("這份分享不存在、已到期或已撤銷。"), 404);
     const value = JSON.parse(row.snapshot as string) as {
       name: string;
     } & ReturnType<typeof summary>;
-    return c.html(
-      `<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>興趣摘要 · MyZilla</title><body style="background:#0d0d0c;color:#f4f2ee;font:18px system-ui;max-width:720px;margin:48px auto;padding:24px"><p>MyZilla · 分享摘要</p><h1>${escape(value.name)} 的瀏覽興趣</h1><p>全部紀錄，共 ${value.total.toLocaleString()} 次造訪，已分類 ${value.classified.toLocaleString()} 次。</p>${value.categories.map((row) => `<p>${escape(row.label)}：${row.percent}%（${row.visits.toLocaleString()} 次）</p>`).join("")}<p>網站規則及使用者修正的分類；不是人格判斷。摘要建立於 ${new Date(value.generatedAt).toISOString().slice(0, 10)}，後續瀏覽不會更新這份快照。</p><p>此頁不含網址、標題、來源裝置或個別造訪時間。</p></body></html>`,
+    const seen = value.categories
+      .filter((row) => row.visits)
+      .sort(
+        (a, b) =>
+          Number(a.id === "other") - Number(b.id === "other") ||
+          b.visits - a.visits,
+      );
+    const none = value.categories.filter((row) => !row.visits);
+    const rows = seen.map(
+      (row) =>
+        `<li${row.id === "other" ? ' class="rest"' : ""}><div class="category"><strong>${xml(row.label)}</strong><span>${xml(String(row.percent))}% · ${xml(row.visits.toLocaleString())} 次</span></div><div class="bar" aria-hidden="true"><i style="width:${Number(row.percent)}%"></i></div></li>`,
     );
+    return c.html(publicPage("興趣摘要", `
+      <h1>${xml(value.name)} 的瀏覽興趣</h1>
+      <small>興趣摘要快照 · ${snapshotDate(value.generatedAt)}</small>
+      <p>共 ${xml(value.total.toLocaleString())} 次造訪，其中 ${xml(value.classified.toLocaleString())} 次已分類。</p>
+      <ul>${rows.join("")}</ul>
+      ${none.length ? `<small>沒有造訪的分類：${none.map((row) => xml(row.label)).join("、")}</small>` : ""}
+      <footer>依網站規則及使用者的修正分類，不推論人格。快照不會隨後續瀏覽更新，也不含網址、標題、來源裝置或個別造訪時間。</footer>`));
   });
 }

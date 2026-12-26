@@ -1,10 +1,11 @@
 // Synthetic, fictional data for design-review screenshots. Never reads real data.
-//   node docs/design-review/tools/seed.mjs http://127.0.0.1:PORT MASTER_TOKEN OUT_JSON
+//   node docs/design-review/tools/seed.mjs http://127.0.0.1:PORT MASTER_TOKEN OUT_JSON DATABASE
 // Writes the owner, friend and empty-account tokens to OUT_JSON.
 import { writeFile } from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
 import { NOW } from "./states.mjs";
 
-const [base, master, out] = process.argv.slice(2);
+const [base, master, out, database] = process.argv.slice(2);
 const password = "design-review-password-1";
 async function call(path, token, method = "GET", body) {
   const r = await fetch(base + path, {
@@ -188,9 +189,39 @@ await call("/api/portal/preferences", friend, "PUT", { online: true });
 await call("/api/portal/me", friend);
 const pending = (await call("/auth/register", "", "POST", { handle: "wei", name: "王大偉", password, invitation: await invite() })).token;
 await call("/api/community/friends", pending, "POST", { handle: "lin" });
-await call("/api/community/shares", owner, "POST", { days: 7 });
+const interestShare = (await call("/api/community/shares", owner, "POST", { days: 7 })).path.split("/").pop();
+
+// A published snapshot, an archived collection and handled inbox entries.
+const revision = async (id) => (await call("/api/curation/collections/" + id, owner)).revision;
+const collectionShare = (await call(`/api/curation/collections/${trip}/share`, owner, "POST", { days: 30, revision: await revision(trip) })).path.split("/").pop();
+const old = await collection(owner, "2025 書展待買清單", "已經買完，留作紀錄。", ["書"], "private", [
+  ["https://www.books.com.tw/products/0010987654", "咖啡沖煮的科學：從萃取到風味", "買了。"],
+]);
+await call(`/api/curation/collections/${old}?revision=${await revision(old)}`, owner, "DELETE");
+await call("/api/curation/capture", owner, "POST", { items: [
+  { url: "https://www.typescriptlang.org/docs/handbook/2/narrowing.html", title: "TypeScript: Documentation - Narrowing", note: "" },
+  { url: "https://letterboxd.com/film/perfect-days-2023/", title: "Perfect Days (2023) • Letterboxd", note: "" },
+] });
+const inbox = (await call("/api/curation/inbox", owner)).items;
+for (const [title, status] of [["TypeScript", "dismissed"], ["Perfect Days", "kept"]])
+  await call("/api/curation/inbox/" + inbox.find((v) => v.title.startsWith(title)).id, owner, "PATCH", { status });
 
 // An account with nothing in it, for empty states.
 const empty = (await call("/auth/register", "", "POST", { handle: "new", name: "新朋友", password, invitation: await invite() })).token;
-await writeFile(out, JSON.stringify({ owner, friend, empty, movie, trip }, null, 2));
+
+// Everything above was created within seconds; spread it over the past weeks.
+const db = new DatabaseSync(database);
+const spread = (table, column, id, step) =>
+  db.prepare(`SELECT ${id} AS id FROM ${table} ORDER BY rowid`).all().forEach((row, i) =>
+    db.prepare(`UPDATE ${table} SET ${column}=? WHERE ${id}=?`).run(NOW - Math.round((0.4 + i * step) * 3600000), row.id));
+db.exec("PRAGMA busy_timeout=5000");
+spread("portal_items", "last_used", "id", 13);
+spread("portal_items", "created", "id", 31);
+db.exec("UPDATE portal_items SET last_used=0 WHERE clicks=0");
+spread("portal_searches", "last_used", "id", 17);
+spread("curation_collections", "updated", "id", 41);
+spread("curation_inbox", "created", "id", 9);
+db.prepare("UPDATE portal_preferences SET last_seen=?").run(NOW + 86400000);
+db.close();
+await writeFile(out, JSON.stringify({ owner, friend, empty, movie, trip, selfHost, interestShare, collectionShare }, null, 2));
 console.log("seeded", a.visits.length + z.visits.length, "visits");

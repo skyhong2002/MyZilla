@@ -107,9 +107,10 @@ export class BrowsingRepository {
     offset: number,
     limit: number,
     query: string,
+    url: string | null = null,
   ) {
-    const filter = `kind='visit' AND start_at>=? AND start_at<? AND (?='' OR instr(lower(json_extract(data,'$.url')),lower(?))>0 OR instr(lower(json_extract(data,'$.title')),lower(?))>0)`;
-    const args = [from, to, query, query, query];
+    const filter = `kind='visit' AND start_at>=? AND start_at<? AND (? IS NULL OR json_extract(data,'$.url')=?) AND (?='' OR instr(lower(json_extract(data,'$.url')),lower(?))>0 OR instr(lower(json_extract(data,'$.title')),lower(?))>0)`;
+    const args = [from, to, url, url, query, query, query];
     const count = this.prepare(
       `SELECT COUNT(*) AS count FROM events WHERE ${filter}`,
     ).get(...args)!;
@@ -124,6 +125,37 @@ export class BrowsingRepository {
         ...JSON.parse(row.data as string),
         source: JSON.parse(row.source as string),
         deviceId: row.device,
+      })),
+    };
+  }
+  // The same search with every page listed once, by its latest visit.
+  pages(
+    from: number,
+    to: number,
+    offset: number,
+    limit: number,
+    query: string,
+  ) {
+    const filter = `kind='visit' AND start_at>=? AND start_at<? AND (?='' OR instr(lower(json_extract(data,'$.url')),lower(?))>0 OR instr(lower(json_extract(data,'$.title')),lower(?))>0)`;
+    const args = [from, to, query, query, query];
+    const count = this.prepare(
+      `SELECT COUNT(DISTINCT json_extract(data,'$.url')) AS pages, COUNT(*) AS visits FROM events WHERE ${filter}`,
+    ).get(...args)!;
+    // SQLite takes the other columns from the row that holds MAX().
+    const rows = this.prepare(
+      `SELECT data,source,device,MAX(start_at) AS last,COUNT(*) AS times FROM events WHERE ${filter} GROUP BY json_extract(data,'$.url') ORDER BY last DESC,device,id LIMIT ? OFFSET ?`,
+    ).all(...args, limit, offset);
+    return {
+      grouped: true,
+      total: count.pages,
+      visitTotal: count.visits,
+      offset,
+      limit,
+      visits: rows.map((row) => ({
+        ...JSON.parse(row.data as string),
+        source: JSON.parse(row.source as string),
+        deviceId: row.device,
+        times: row.times,
       })),
     };
   }

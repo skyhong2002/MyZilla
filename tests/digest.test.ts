@@ -1,8 +1,14 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import type { Row } from "../src/insights/analyze";
 import {
+  askWhile,
+  DigestTurnedOff,
   prepare,
   runDigest,
   traditional,
@@ -218,7 +224,7 @@ test("GET /api/digest returns the account's latest digest", async () => {
       })
     ).json();
   assert.equal((await app.request("/api/digest")).status, 401);
-  assert.deepEqual(await get(), { digest: null });
+  assert.deepEqual(await get(), { enabled: true, digest: null });
   const store = new DigestStore(db, "owner");
   const { ask } = fakeModels();
   await runDigest(store, { rows: fixture, revision: () => 1 }, ask);
@@ -227,6 +233,101 @@ test("GET /api/digest returns the account's latest digest", async () => {
   assert.equal(digest.to - digest.from, 7 * DAY);
 });
 
+// 匯入與設定, the help page and docs/ai-digest.md list exactly these kinds of data.
+test("the model is sent titles, addresses, times, topic counts and earlier months, but no source names", async () => {
+  const db = new DatabaseSync(":memory:");
+  DigestStore.migrate(db);
+  const fake = fakeModels();
+  await runDigest(
+    new DigestStore(db, "owner"),
+    { rows: () => fixture(), revision: () => 1 },
+    fake.ask,
+  );
+  const { digest } = fake.prompts;
+  assert.match(fake.prompts["classify-1"], /harmonica\.test｜\/score｜口琴譜/);
+  assert.match(fake.prompts["sessions-1"], /10:00–10:03，3 頁/);
+  // The seven days end at the last visit, however long ago that was.
+  assert.match(digest, /期間：2026-09-13 至 2026-09-20/);
+  assert.match(digest, /【主題統計】[^]*口琴：3／3／1/);
+  assert.match(digest, /更早月份 2026-06, 2026-08/);
+  const sent = Object.values(fake.prompts).join("\n");
+  for (const name of ["Brave", "Default", "Fixture"])
+    assert.ok(!sent.includes(name), name);
+  db.close();
+});
+
+test("an account can turn the digest off, and the setting stays with the account", async () => {
+  const db = new DatabaseSync(":memory:");
+  const key = "k".repeat(40);
+  const app = createApp(db, key);
+  const headers = { authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+  const read = async () =>
+    (await app.request("/api/digest", { headers })).json();
+  const write = (body: unknown) =>
+    app.request("/api/digest", { method: "PUT", headers, body: JSON.stringify(body) });
+  assert.equal((await read()).enabled, true);
+  assert.equal((await write({ enabled: false })).status, 200);
+  assert.equal((await read()).enabled, false);
+  assert.equal(new DigestStore(db, "owner").enabled(), false);
+  assert.equal(new DigestStore(db, "someone-else").enabled(), true);
+  assert.equal((await write({ enabled: "no" })).status, 400);
+  assert.equal((await app.request("/api/digest", { method: "PUT", body: "{}" })).status, 401);
+  assert.equal((await write({ enabled: true })).status, 200);
+  assert.equal((await read()).enabled, true);
+  db.close();
+});
+test("the scheduled job stops before any model call once the digest is off", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "myzilla-digest-off-"));
+  const file = join(dir, "test.sqlite");
+  const db = new DatabaseSync(file);
+  DigestStore.migrate(db);
+  const store = new DigestStore(db, "owner");
+  store.setEnabled(false);
+  const kept = {
+    created: 3,
+    from: 1,
+    to: 2,
+    revision: "old",
+    inputHash: "old",
+    model: "fixture",
+    data: { headline: "關閉前的回顧" },
+  };
+  store.saveDigest(kept);
+  db.close();
+  // Nothing listens on this address: reaching for the gateway would fail.
+  const run = spawnSync(
+    process.execPath,
+    ["--import", "tsx", "src/digest/job.ts", "--force"],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        MYZILLA_DB: file,
+        MYZILLA_LLM_BASE_URL: "http://127.0.0.1:9/v1",
+        MYZILLA_LLM_API_KEY: "fixture",
+      },
+    },
+  );
+  const after = new DatabaseSync(file);
+  const { id: _id, ...latest } = new DigestStore(after, "owner").latest()!;
+  after.close();
+  rmSync(dir, { recursive: true, force: true });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /turned off by the account/);
+  assert.deepEqual(latest, kept);
+});
+test("turning the digest off during a run stops the next model call", async () => {
+  let allowed = true,
+    calls = 0;
+  const ask = askWhile(() => allowed, async () => {
+    calls++;
+    allowed = false;
+    return { answer: {}, model: "m" };
+  });
+  await ask("one", "m", "low", "", {});
+  await assert.rejects(ask("two", "m", "low", "", {}), DigestTurnedOff);
+  assert.equal(calls, 1);
+});
 test("gatewayAsk sends a strict schema and reasoning effort, and reports the resolved model", async () => {
   const seen: any[] = [];
   const server = createServer((req, res) => {

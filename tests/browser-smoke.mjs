@@ -67,6 +67,7 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`http://127.0.0.1:${port}/dashboard.html`);
+  await page.locator("#key-choice summary").click();
   await page.locator("#token").fill(token);
   await page.getByRole("button", { name: "解鎖回顧" }).click();
   await page.waitForFunction(
@@ -82,25 +83,25 @@ try {
   await page.waitForFunction(
     () => document.querySelector("#visits-stat")?.textContent === "0",
   );
-  await page.locator('.page-nav [data-view="insights"]').click();
+  await page.locator('.app-nav [data-view="insights"]').click();
   assert.equal(new URL(page.url()).searchParams.get("range"), "7");
   await page.getByRole("button", { name: "全部", exact: true }).click();
   await page.waitForFunction(
     () => document.querySelector("#visits-stat")?.textContent === "225",
   );
   assert.equal(await page.locator("#insights-view").isVisible(), true);
-  await page.getByText("網站使用統計", { exact: true }).click();
+  await page.locator('[data-jump="sites"]').click();
   await page.locator("#insights-metric").selectOption("milliseconds");
   assert.match(
     await page.locator("#distribution").innerText(),
-    /時間正在慢慢累積/,
+    /尚無前景時間/,
   );
   await page.locator("#insights-metric").selectOption("visits");
-  await page.locator('.page-nav [data-view="recap"]').click();
+  await page.locator('.app-nav [data-view="recap"]').click();
   assert.match(await page.locator("#recap-content").innerText(), /225/);
-  await page.locator('.page-nav [data-view="history"]').click();
+  await page.locator('.app-nav [data-view="history"]').click();
   assert.equal(await page.locator("#overview-view").isVisible(), false);
-  await page.getByRole("button", { name: "下一頁" }).click();
+  await page.locator("#next").click();
   await page.waitForFunction(
     () => document.querySelectorAll(".visit").length === 25,
   );
@@ -115,7 +116,21 @@ try {
     /historical needle/,
   );
   assert.match(page.url(), /q=historical/);
-  await page.locator('.page-nav [data-view="overview"]').click();
+  // A search lists pages; the individual visits are one switch away.
+  assert.equal(
+    await page.locator('[data-group="pages"]').getAttribute("aria-pressed"),
+    "true",
+  );
+  await page.locator('[data-group="visits"]').click();
+  await page.waitForFunction(
+    () => document.querySelectorAll(".history-day .visit").length === 1,
+  );
+  assert.match(page.url(), /group=visits/);
+  await page.locator('[data-group="pages"]').click();
+  await page.waitForFunction(
+    () => document.querySelectorAll(".page-entry").length === 1,
+  );
+  await page.locator('.app-nav [data-view="overview"]').click();
   await page.goBack();
   await page.waitForFunction(
     () => !document.querySelector("#history-view").hidden,
@@ -131,7 +146,7 @@ try {
   await page.waitForFunction(
     () => document.querySelectorAll(".visit").length === 200,
   );
-  await page.locator('.page-nav [data-view="overview"]').click();
+  await page.locator('.app-nav [data-view="overview"]').click();
   await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: "data/myzilla-desktop.png", fullPage: false });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -142,6 +157,7 @@ try {
     true,
   );
   await page.screenshot({ path: "data/myzilla-mobile.png", fullPage: false });
+  await page.getByRole("button", { name: "選單", exact: true }).click();
   await page.getByRole("button", { name: "登出", exact: true }).click();
   await page.waitForFunction(
     () => document.querySelector("#visits-stat")?.textContent === "—",
@@ -272,7 +288,7 @@ try {
   await extensionPage.waitForFunction(() =>
     document.querySelector("#message")?.textContent?.includes("已連線"),
   );
-  await extensionPage.locator('.site-nav [data-view="settings"]').click();
+  await extensionPage.locator('.app-nav [data-view="settings"]').click();
   await extensionPage
     .getByRole("button", { name: "立即同步", exact: true })
     .click();
@@ -293,6 +309,10 @@ try {
     throw error;
   }
   await extensionPage.locator("[data-tab-pick]").first().check();
+  assert.equal(
+    await extensionPage.locator("[data-tabs-list] a").getAttribute("href"),
+    `http://127.0.0.1:${port}/#inbox`,
+  );
   await extensionPage
     .getByRole("button", { name: "將已選分頁加入待整理" })
     .click();

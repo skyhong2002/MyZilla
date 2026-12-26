@@ -52,6 +52,11 @@ test("five insights expose evidence; refreshes do not inflate topic scores, and 
   const a = analyze(rows, 0, end, "Asia/Taipei");
   assert.ok(a.report.topics.find((t) => t.label.includes("OAuth")));
   assert.ok(a.report.paths.length);
+  // A path leads with pages about its topic and counts the others.
+  for (const path of a.report.paths) {
+    assert.ok(path.related.length >= 2 && path.related.length <= 5);
+    assert.equal(path.others, path.total - path.related.length);
+  }
   assert.ok(a.report.intersections.length);
   assert.ok(a.report.longterm.length);
   assert.ok(a.report.changes.length);

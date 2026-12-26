@@ -36,3 +36,14 @@ test("malformed navigation falls back safely, with extension setup as its initia
     "settings",
   );
 });
+test("the history listing is part of the address only when chosen", () => {
+  const base = new URL("https://example.org/?q=口琴#history");
+  const state = readNavigation(base);
+  assert.equal("group" in state, false);
+  const link = navigationUrl(base, { ...state, group: "visits" });
+  assert.equal(readNavigation(new URL(link, base)).group, "visits");
+  assert.equal(
+    "group" in readNavigation(new URL("https://example.org/?group=x#history")),
+    false,
+  );
+});

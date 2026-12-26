@@ -110,7 +110,7 @@ try {
     );
     if (path === "/") {
       await page
-        .locator("aside")
+        .locator("#primary-nav")
         .getByRole("link", { name: "我的電影", exact: true })
         .click();
       await expect(
@@ -133,7 +133,10 @@ try {
   for (const path of ["/", "/community.html", "/dashboard.html"]) {
     await invalid.goto(base + path);
     await expect(
-      invalid.locator('[data-form="unlock"],[data-form="login"],#connect-form'),
+      invalid
+        .locator('[data-form="unlock"],[data-form="login"],#key-choice summary')
+        .filter({ visible: true })
+        .first(),
     ).toBeVisible();
   }
   await invalid.close();
@@ -141,8 +144,9 @@ try {
   await expect(
     page.getByRole("heading", { name: item.title, exact: true }),
   ).toBeVisible();
-  await expect(page.locator("[data-action=previous]")).toBeDisabled();
-  await expect(page.locator("[data-action=next]")).toBeDisabled();
+  // One page of results needs no pager.
+  await expect(page.locator("[data-action=previous]")).toHaveCount(0);
+  await expect(page.locator("[data-action=next]")).toHaveCount(0);
   await page.keyboard.press("/");
   await expect(page.locator("#find-query")).toBeFocused();
   await page.locator("#find-query").fill("不存在");
@@ -234,8 +238,8 @@ try {
   await page.locator(".ux-confirm [data-confirm]").click();
   await page.getByRole("button", { name: "關閉通知", exact: true }).click();
   await page
-    .locator("aside")
-    .getByRole("link", { name: "匯入與工具", exact: true })
+    .locator("#primary-nav")
+    .getByRole("link", { name: "備份與還原", exact: true })
     .click();
   await page.getByRole("button", { name: "復原收藏", exact: true }).click();
   await expect(
@@ -277,7 +281,7 @@ try {
   await page.locator(".ux-confirm [data-confirm]").click();
   await page.getByRole("button", { name: "停止匯入", exact: true }).click();
   await expect(page.locator("#notice")).toContainText(
-    "匯入已停止：接受 1、拒收 0、未處理 3",
+    "匯入已停止，已匯入 1 筆。還有 3 筆沒有處理。",
   );
   await page.unroute("**/api/portal/items/*");
   // Last-page deletion clamps page and does not leave an empty out-of-range result.
@@ -292,11 +296,12 @@ try {
   await page.getByRole("button", { name: "刪除", exact: true }).click();
   await page.locator(".ux-confirm [data-confirm]").click();
   await expect(page.locator(".item")).toHaveCount(20);
-  await expect(page.locator("[data-action=previous]")).toBeDisabled();
-  await expect(page.locator("[data-action=next]")).toBeDisabled();
+  // One page of results needs no pager.
+  await expect(page.locator("[data-action=previous]")).toHaveCount(0);
+  await expect(page.locator("[data-action=next]")).toHaveCount(0);
   // Browser Back must not discard a draft.
   await page
-    .locator("aside")
+    .locator("#primary-nav")
     .getByRole("link", { name: "我的電影", exact: true })
     .click();
   await page.getByRole("button", { name: "新增電影", exact: true }).click();
@@ -312,6 +317,7 @@ try {
   await page.locator("#help-search").fill("相鄰造訪間隔");
   await expect(page.locator("#help-status")).toContainText("找到 1");
   await expect(page.locator("#time")).toBeVisible();
+  await page.locator("#help-search").fill("");
   await page.getByRole("link", { name: "登入", exact: true }).click();
   await expect(page.locator("#help-search")).toHaveValue("");
   await expect(page.locator("#login h2")).toBeFocused();
@@ -329,7 +335,7 @@ try {
   const oldKey = (await api("/api/community/device-token", "POST")).token;
   await page.goto(base + "/community.html");
   await page
-    .getByRole("button", { name: "建立／更換同步金鑰", exact: true })
+    .getByRole("button", { name: "更換同步金鑰", exact: true })
     .click();
   await expect(page.locator(".ux-confirm")).toContainText("每個瀏覽器設定檔");
   await page.locator(".ux-confirm [data-cancel]").click();
@@ -342,7 +348,7 @@ try {
     200,
   );
   await page
-    .getByRole("button", { name: "建立／更換同步金鑰", exact: true })
+    .getByRole("button", { name: "更換同步金鑰", exact: true })
     .click();
   await page.locator(".ux-confirm [data-confirm]").click();
   await expect(page.locator("#community-message")).toContainText("同步金鑰（");

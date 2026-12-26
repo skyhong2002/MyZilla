@@ -18,7 +18,7 @@
     "test:community": "node tests/community-browser.mjs",
     "test:portal": "node tests/portal-browser.mjs",
     "test:google": "node --import tsx tests/google-browser.ts",
-    "test:insights": "node tests/insights-browser.mjs",
+    "test:insights": "node tests/insights-browser.mjs && node tests/history-digest-browser.mjs",
     "test:usability": "node tests/usability-browser.mjs",
     "test:curation": "node tests/curation-browser.mjs",
     "test:seo": "node tests/public-seo.mjs"

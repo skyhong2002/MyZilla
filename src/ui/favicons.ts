@@ -11,8 +11,10 @@ export function favicon(url: string, large = false) {
     if (!/^https?:$/.test(parsed.protocol)) return "";
     const host = parsed.hostname;
     if (!/^[a-z0-9.\-]+$/i.test(host)) return "";
-    return `<span class="link-favicon${large ? " favicon-large" : ""}" data-favicon-host="${host}" aria-hidden="true">${host
-      .replace(/^www\./, "")
+    // The letter shown until (or instead of) the icon gets a steady tint per site.
+    const site = host.replace(/^www\./, "");
+    const tint = [...site].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 6, 7);
+    return `<span class="link-favicon tint-${tint}${large ? " favicon-large" : ""}" data-favicon-host="${host}" aria-hidden="true">${site
       .charAt(0)
       .toUpperCase()}</span>`;
   } catch {

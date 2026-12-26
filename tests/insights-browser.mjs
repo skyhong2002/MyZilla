@@ -77,10 +77,11 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(base + "/dashboard.html");
+  await page.locator("#key-choice summary").click();
   await page.locator("#token").fill(token);
   await page.getByRole("button", { name: "解鎖回顧", exact: true }).click();
   await page.locator("#personal-overview h2").waitFor();
-  await page.locator('.page-nav [data-view="recap"]').click();
+  await page.locator('.app-nav [data-view="recap"]').click();
   await page.locator("#dwell-threshold").waitFor();
   assert.notEqual(
     await page.locator("#estimated-stat").innerText(),
@@ -112,10 +113,17 @@ try {
     false,
   );
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.locator('.page-nav [data-view="overview"]').click();
+  await page.locator('.app-nav [data-view="overview"]').click();
   assert.equal(await page.locator("#time-stat").innerText(), "尚未記錄");
-  await page.getByRole("link", { name: "展開五個面向 →", exact: true }).click();
-  for (const id of ["map", "paths", "changes", "pairs", "long", "map"]) {
+  await page.getByRole("link", { name: "全部洞察 →", exact: true }).click();
+  await page.locator('[data-jump="sites"]').click();
+  await page.locator("#sites-list tr").first().waitFor();
+  assert.equal(
+    await page.locator("#personal-insights > section:visible").count(),
+    0,
+  );
+  // Changes and shared pages open from the topics page.
+  for (const id of ["map", "changes", "map", "pairs", "map", "paths", "long", "map"]) {
     await page.locator(`[data-jump="${id}"]`).click();
     await page.waitForFunction(
       (id) => document.querySelector(`#insight-${id}`)?.hidden === false,
@@ -137,7 +145,8 @@ try {
   const card = page.locator(".topic-card").filter({
     has: page.getByRole("heading", { name: "身分驗證與 OAuth", exact: true }),
   });
-  await card.getByText("查看依據", { exact: true }).click();
+  // The topic itself opens onto its pages.
+  await card.locator("summary").first().click();
   await card.locator(".insight-evidence ul").waitFor();
   assert.equal(await card.locator(".insight-evidence li").count(), 20);
   await card.getByRole("button", { name: "下一頁", exact: true }).click();
@@ -162,6 +171,7 @@ try {
   const changed = page.locator(".topic-card").filter({
     has: page.getByRole("heading", { name: "我的身分驗證專案", exact: true }),
   });
+  await changed.locator("summary").first().click();
   await changed.getByText("調整這個主題", { exact: true }).click();
   await changed.locator("select").selectOption("exclude");
   await changed.getByRole("button", { name: "儲存調整", exact: true }).click();
@@ -190,7 +200,7 @@ try {
     false,
   );
   await page.screenshot({ path: "data/insights-mobile.png", fullPage: false });
-  await page.getByRole("button", { name: "近 7 天", exact: true }).click();
+  await page.locator("#range-select").selectOption("7");
   await page.locator('[data-jump="changes"]').click();
   await page
     .getByText("其中一期沒有內容紀錄，暫不判定升溫或淡出。", { exact: true })

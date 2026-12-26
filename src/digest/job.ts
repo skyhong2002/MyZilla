@@ -3,7 +3,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { BrowsingRepository } from "../browsing/repository";
 import { DigestStore } from "./store";
-import { runDigest } from "./pipeline";
+import { askWhile, DigestTurnedOff, runDigest } from "./pipeline";
 import { gatewayAsk } from "./gateway";
 
 // The central AI gateway is required (docs/ai-digest.md); fail before touching the database when it is not configured.
@@ -27,6 +27,11 @@ const store = new DigestStore(db, "owner");
 const repo = new BrowsingRepository(db, "events");
 const log = (line: string) =>
   console.log(`[digest ${new Date().toISOString()}] ${line}`);
+if (!store.enabled()) {
+  log("skipped: turned off by the account in 匯入與設定");
+  db.close();
+  process.exit(0);
+}
 
 const models = await gatewayAsk(
   env.MYZILLA_LLM_BASE_URL!,
@@ -40,7 +45,7 @@ try {
       rows: () => repo.insightRows(),
       revision: () => repo.insightRevision(),
     },
-    models.ask,
+    askWhile(() => store.enabled(), models.ask),
     {
       classifier: env.MYZILLA_CLASSIFIER_MODEL || undefined,
       interpreter: env.MYZILLA_INTERPRETER_MODEL || undefined,
@@ -53,6 +58,9 @@ try {
       ? `skipped: ${result.reason}`
       : `${result.status}; model calls: ${result.calls.join(", ") || "none"}`,
   );
+} catch (error) {
+  if (!(error instanceof DigestTurnedOff)) throw error;
+  log("stopped: turned off by the account in 匯入與設定");
 } finally {
   await models.close();
   db.close();

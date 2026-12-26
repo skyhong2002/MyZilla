@@ -154,3 +154,20 @@ Mac-side verification reported stale local DNS NXDOMAIN despite working public/u
 - `http://myzilla.observe.tw/` 直接回 200，未轉址到 HTTPS（Cloudflare zone 層設定，屬 observe.tw 共用設定，本專案未修改）；canonical 已指向 HTTPS。`www.myzilla.observe.tw` 無 DNS。
 - 使用說明內容仍需 JS 呈現；首頁之外沒有預先渲染。
 - Search Console 資源、sitemap 提交與 Google 端即時檢查由 Codex 負責；提交或讀取不等於已索引，本紀錄不宣稱索引結果。
+
+## 全介面改版（2026-12-25）
+
+只在隔離工作目錄以合成資料驗證，沒有部署，也沒有讀取正式資料。
+
+- 單元、匯入、SEO、Firefox 擴充功能靜態檢查，以及擴充功能、帳號社交、洞察、整理、入口、可用性、Google 登入七組瀏覽器流程全部通過。
+- 程式複審找到的兩項重要問題已修正並補測試：登入後 AI 週回顧開關停用、登出後 Google 登入按鈕不出現。
+- 截圖、量測、同任務比較與評審原分見 [2026-12 結果](design-review/results/2026-12.md)。
+
+### 合併前補審修正（2026-12-26）
+
+補審以 `d5fe38b` 為準，問題都先用合成資料在該版重現，再修正。沒有呼叫外部 AI，也沒有讀取真實紀錄。
+
+- **AI 週回顧的揭露**：設定、說明頁與文件列出實際送出的資料，包含瀏覽時段、主題統計與更早的回訪月份。資料範圍與預設值沒有改，`tests/digest.test.ts` 用假模型固定這份清單。
+- **關閉後的畫面**：首頁與總覽改標「最後一份回顧」並註明已關閉；手機首頁顯示期間、整理日期與外部 AI 來源。測試確認關閉後排程不會呼叫模型，舊回顧保留不變。
+- **歷史搜尋**：展開造訪時間沿用清單當時的搜尋字串與期間；超過 500 次時註明上限；讀取失敗可以重試，已列出的時間會保留。
+- 新測試 `tests/history-digest-browser.mjs` 併入 `npm run test:insights`。

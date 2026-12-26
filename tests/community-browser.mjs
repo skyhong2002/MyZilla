@@ -58,6 +58,7 @@ try {
   for (const page of [owner, guest])
     page.on("pageerror", (e) => errors.push(e.message));
   await owner.goto(base + "/community.html");
+  await owner.getByText("使用既有存取金鑰", { exact: true }).click();
   await submit(owner, "legacy", { token }, "使用金鑰開啟");
   await owner.locator('[data-form="claim"]').waitFor();
   await submit(
@@ -77,7 +78,7 @@ try {
     .split("：")
     .at(-1);
   await guest.goto(base + "/community.html");
-  await guest.getByText("收到加入邀請？建立帳號", { exact: true }).click();
+  await guest.getByRole("link", { name: "建立帳號", exact: true }).click();
   await submit(
     guest,
     "register",
@@ -173,16 +174,48 @@ try {
     path: "data/myzilla-community-desktop.png",
     fullPage: true,
   });
+  // On phones the menu sheet holds the account controls and every destination.
+  await guest.getByRole("button", { name: "選單", exact: true }).click();
   await guest.getByRole("button", { name: "登出", exact: true }).click();
   await guest.locator('[data-form="login"]').waitFor();
   await submit(guest, "login", { handle: "friend-test", password }, "登入");
-  await guest.getByRole("heading", { name: /Friend fixture 的空間/ }).waitFor();
-  // Phones open the primary navigation from the header menu first.
+  await guest.getByRole("heading", { name: "帳號與朋友", exact: true }).waitFor();
   await guest.getByRole("button", { name: "選單", exact: true }).click();
-  await guest.getByRole("link", { name: "瀏覽回顧", exact: true }).click();
+  await guest.getByRole("link", { name: "總覽", exact: true }).click();
   await guest.waitForFunction(
     () => document.querySelector("#visits-stat")?.textContent === "1",
   );
+  // Signing in on the browsing page leaves the AI digest switch usable at once.
+  await owner.goto(base + "/dashboard.html#settings");
+  await owner.getByRole("button", { name: "登出", exact: true }).click();
+  await submit(owner, "login", { handle: "owner-test", password }, "登入");
+  const permit = owner.getByRole("checkbox", { name: "允許產生 AI 週回顧" });
+  await permit.waitFor();
+  assert.equal(await permit.isChecked(), true);
+  await owner.waitForFunction(() => !document.querySelector("#app[aria-busy]"));
+  assert.equal(await permit.isEnabled(), true);
+  await permit.uncheck();
+  await owner.getByText("已關閉，不會再送出資料。", { exact: false }).waitFor();
+  const { token: signedIn } = await owner.evaluate(() => ({ token: sessionStorage.getItem("myzilla-token") }));
+  assert.equal((await api("/api/digest", signedIn)).enabled, false);
+  // Widening the window while the phone menu is open gives the page back.
+  await owner.setViewportSize({ width: 390, height: 844 });
+  await owner.getByRole("button", { name: "選單", exact: true }).click();
+  assert.equal(await owner.evaluate(() => document.querySelector("main").inert), true);
+  await owner.setViewportSize({ width: 1280, height: 1000 });
+  await owner.waitForFunction(() => !document.querySelector("main").inert);
+  // A failed first search as another account must not leave the owner's rows actionable.
+  await owner.locator("#history-list .visit").first().waitFor({ state: "attached" });
+  const other = await guest.evaluate(() => sessionStorage.getItem("myzilla-token"));
+  await owner.route("**/api/visits?**", (route) => route.fulfill({ status: 500, json: {} }));
+  await owner.locator("#switch-key").click();
+  await owner.locator("#token").fill(other);
+  await owner.locator("#connect-form button").click();
+  await owner.locator("#account-name").filter({ hasText: "Friend fixture" }).waitFor();
+  assert.equal(await owner.locator("#digest-settings").isVisible(), false);
+  await owner.locator('.app-nav [data-view="history"]').click();
+  await owner.locator("[data-history-retry]").waitFor();
+  assert.equal(await owner.locator("#history-list .visit").count(), 0);
   assert.deepEqual(errors, []);
   console.log(
     "PASS: owner claim, invitation registration, account login, mutual friendship/consent, match, category edit, public share/revoke, mobile layout and own-history dashboard",
