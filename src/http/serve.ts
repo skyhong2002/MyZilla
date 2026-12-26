@@ -32,6 +32,8 @@ export function startServer(mode: "combined" | "ingest" = "combined") {
     app.notFound((c) => {
       if (
         c.req.method !== "GET" ||
+        c.req.path === "/api" ||
+        c.req.path.startsWith("/api/") ||
         !c.req.header("Accept")?.includes("text/html")
       )
         return c.text("404 Not Found", 404);
