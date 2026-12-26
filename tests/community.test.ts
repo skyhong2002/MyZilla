@@ -126,6 +126,12 @@ test("owner claim preserves existing events; account histories, provenance and d
       (await request("/api/community/claim", alice, "POST", {})).status,
       403,
     );
+    const ownerDevice = (await request("/api/community/device-token", master, "POST")).data.token;
+    for (const key of [alice, ownerDevice]) {
+      const write = await request("/api/digest", key, "PUT", { enabled: false });
+      assert.equal(write.status, 403);
+    }
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM ai_preferences").get()!.n, 0);
     const device = (await request("/api/community/device-token", alice, "POST"))
       .data.token;
     assert.equal((await request("/api/sources", device)).status, 200);

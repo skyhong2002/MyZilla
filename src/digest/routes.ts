@@ -22,12 +22,13 @@ export function registerDigest(app: Hono, registry: Registry) {
     });
   });
   app.put("/api/digest", async (c) => {
-    if (c.get("account").credential === "device")
-      return c.json({ error: "請使用帳號登入調整週回顧" }, 403);
+    const account = c.get("account");
+    if (account.id !== "owner" || account.credential === "device")
+      return c.json({ error: "請使用擁有者帳號登入調整週回顧" }, 403);
     const input = await c.req.json().catch(() => null);
     if (typeof input?.enabled !== "boolean")
       return c.json({ error: "請選擇開啟或關閉" }, 400);
-    new DigestStore(registry.db, c.get("account").id).setEnabled(input.enabled);
+    new DigestStore(registry.db, account.id).setEnabled(input.enabled);
     return c.json({ enabled: input.enabled });
   });
 }

@@ -55,7 +55,7 @@ MYZILLA_LLM_API_KEY=<ai-gateway clients.env 中 myzilla= 的金鑰>
 - `ai_sessions`：段落鍵（起始時間 + 頁面組合的雜湊）→ 解讀
 - `ai_digests`：每次產生的回顧，含期間、資料版本、輸入雜湊，以及畫面所需的引用內容
 
-`GET /api/digest` 以既有 Bearer 身分回傳該帳號最新一份回顧，尚未產生時為 `{digest:null}`。`PUT /api/digest` 只接受 `{enabled: boolean}`，裝置同步金鑰不能使用。兩者都不會在請求時呼叫模型。SQLite 一致性備份涵蓋這些資料表。
+`GET /api/digest` 以既有 Bearer 身分回傳該帳號最新一份回顧，尚未產生時為 `{digest:null}`。`PUT /api/digest` 只接受 `{enabled: boolean}`，僅限擁有者使用。受邀帳號和裝置同步金鑰都不能變更設定。兩者都不會在請求時呼叫模型。SQLite 一致性備份涵蓋這些資料表。
 
 ## 範圍與限制
 

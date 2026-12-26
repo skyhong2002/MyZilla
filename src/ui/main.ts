@@ -357,6 +357,8 @@ async function status() {
   }
   config = data.config;
   token = config!.token;
+  const inbox = document.querySelector<HTMLAnchorElement>("[data-tabs-inbox]");
+  if (inbox) inbox.href = `${config!.server}/#inbox`;
   for (const [id, value] of [
     ["server", config!.server],
     ["browser-name", config!.browser],
@@ -646,7 +648,8 @@ async function toggleTimes(button: HTMLButtonElement, all = false) {
   const open = all || button.getAttribute("aria-expanded") !== "true";
   button.setAttribute("aria-expanded", String(open));
   panel.hidden = !open;
-  if (!open || (panel.dataset.loaded && !all)) return;
+  if (!open || panel.hasAttribute("aria-busy") || (panel.dataset.loaded && !all)) return;
+  panel.setAttribute("aria-busy", "true");
   const more = panel.querySelector<HTMLButtonElement>("[data-all-times]");
   if (all && more) {
     panel.querySelector("[role=alert]")?.remove();
@@ -678,6 +681,8 @@ async function toggleTimes(button: HTMLButtonElement, all = false) {
       more.disabled = false;
       more.focus({ preventScroll: true });
     } else panel.innerHTML = `${alert}<button type="button" data-retry-times>重試</button>`;
+  } finally {
+    panel.removeAttribute("aria-busy");
   }
 }
 async function loadRecent(from: number, to: number) {

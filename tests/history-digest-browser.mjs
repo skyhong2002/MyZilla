@@ -175,6 +175,27 @@ try {
     assert.equal(await page.locator(".visit-times [role=alert]").count(), 0);
   });
 
+  await check("reopening a loading group reuses its pending request", async () => {
+    await search("重試測試");
+    const calls = await page.evaluate(() => {
+      const original = window.fetch;
+      let count = 0;
+      window.fetch = (...args) => {
+        if (String(args[0]).includes("url=")) count++;
+        return original(...args);
+      };
+      const button = document.querySelector("button.times-toggle");
+      button.click();
+      button.click();
+      button.click();
+      window.fetch = original;
+      return count;
+    });
+    assert.equal(calls, 1);
+    await page.locator("[data-all-times]").click();
+    await page.waitForFunction(() => document.querySelectorAll(".visit-times li").length === 20);
+  });
+
   const home = page.locator(".home-digest");
   const readHome = async (width) => {
     await page.setViewportSize({ width, height: 900 });

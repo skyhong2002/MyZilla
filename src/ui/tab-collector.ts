@@ -50,7 +50,7 @@ export function installTabCollector(
                 `<fieldset><legend><label><input type="checkbox" data-tab-group="${n}"> ${esc(group)}</label></legend>${items.map((t) => `<label class="check"><input type="checkbox" data-tab-pick="${t.index}" data-group-index="${n}"><span>${esc(t.title)}<small class="tab-url">${esc(t.url)}</small></span></label>`).join("")}</fieldset>`,
             )
             .join("") +
-          `<button type="button" data-send-tabs>將已選分頁加入待整理</button><a data-favicon-checked="true" href="${esc(server())}/#inbox" target="_blank" rel="noopener noreferrer">到網站整理 →</a>`;
+          `<button type="button" data-send-tabs>將已選分頁加入待整理</button><a data-tabs-inbox data-favicon-checked="true" href="${esc(server())}/#inbox" target="_blank" rel="noopener noreferrer">到網站整理 →</a>`;
       }),
   );
   target.addEventListener("change", (e) => {

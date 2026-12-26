@@ -309,6 +309,10 @@ try {
     throw error;
   }
   await extensionPage.locator("[data-tab-pick]").first().check();
+  assert.equal(
+    await extensionPage.locator("[data-tabs-list] a").getAttribute("href"),
+    `http://127.0.0.1:${port}/#inbox`,
+  );
   await extensionPage
     .getByRole("button", { name: "將已選分頁加入待整理" })
     .click();
