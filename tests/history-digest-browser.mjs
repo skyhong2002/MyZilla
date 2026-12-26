@@ -46,6 +46,7 @@ try {
   visit("https://titles.test/page", "甲譜練習", now - 60 * DAY);
   for (let n = 0; n < 501; n++) visit("https://many.test/", "大量造訪", now - 2 * DAY - n * 60000);
   for (let n = 0; n < 20; n++) visit("https://retry.test/", "重試測試", now - 6 * HOUR - n * 60000);
+  for (let n = 0; n < 56; n++) visit(`https://dwell.test/${n}`, "停留測試", now - HOUR + n * 10000);
   for (let n = 0; n < events.length; n += 200) {
     const sent = await fetch(base + "/api/events", {
       method: "POST",
@@ -87,6 +88,23 @@ try {
   };
   const toggle = page.locator("button.times-toggle"),
     rows = page.locator(".visit-times li");
+
+  await check("grouped rows and individual times identify the device", async () => {
+    await search("乙譜");
+    assert.match(await page.locator(".page-entry").innerText(), /Brave · Default · Fixture/);
+    await search("甲譜");
+    await toggle.click();
+    assert.match(await rows.first().innerText(), /Brave · Default · Fixture/);
+  });
+  await check("rapid clicks cannot skip the last page of dwell results", async () => {
+    await page.goto(base + "/dashboard.html#recap");
+    const next = page.locator("[data-dwell-next]");
+    await next.waitFor();
+    await next.evaluate((button) => { button.click(); button.click(); });
+    await page.locator("[data-dwell-status]").waitFor({ state: "detached" });
+    assert.equal(await page.locator("[data-dwell-prev]:enabled").count(), 1);
+    assert.equal(await next.isDisabled(), true);
+  });
 
   await check("opened times match the search", async () => {
     await search("甲譜");
@@ -183,9 +201,13 @@ try {
     for (const part of ["標題", "網址", "瀏覽時段", "主題統計", "更早", "最後一次造訪"]) assert.ok(text.includes(part), part);
   });
   await page.setViewportSize({ width: 1280, height: 1000 });
-  await page.goto(base + "/dashboard.html#settings");
+  // Turning off the digest must work even when browsing statistics fail.
+  await page.route("**/api/report?**", (route) => route.fulfill({ status: 500, json: {} }));
+  await page.reload();
+  await page.locator("#message button").waitFor();
   await page.getByRole("checkbox", { name: "允許產生 AI 週回顧" }).uncheck();
   await page.locator("#digest-status").getByText("已關閉，不會再送出資料。").waitFor();
+  await page.unroute("**/api/report?**");
   for (const width of [1280, 390]) {
     await check(`home shows the kept digest as switched off at ${width}`, async () => {
       const text = await readHome(width);

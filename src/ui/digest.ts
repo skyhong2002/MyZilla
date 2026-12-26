@@ -153,5 +153,5 @@ export function aiDigest(api: Api) {
       section.querySelector("summary")?.setAttribute("aria-label", `查看「${title}」的依據`);
     }
   }
-  return { load, reset };
+  return { load };
 }

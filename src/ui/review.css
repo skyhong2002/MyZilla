@@ -635,7 +635,7 @@ a:is(.visit, .recent-visit):hover strong { color: var(--accent-text); text-decor
 .history-mode button { min-height: 34px; }
 #app .list > .page-entry { padding: 0; }
 .page-entry .visit-row, .page-entry .visit-row:is(:first-child, :last-child) { border-radius: 0; }
-.page-list .recent-visit .visit-source { display: none; }
+.page-list .visit-source, .visit-times small { overflow-wrap: anywhere; }
 .times-toggle {
   flex: none;
   min-width: 5.2em;

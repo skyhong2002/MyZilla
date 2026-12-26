@@ -107,9 +107,9 @@ export class BrowsingRepository {
     offset: number,
     limit: number,
     query: string,
-    url = "",
+    url: string | null = null,
   ) {
-    const filter = `kind='visit' AND start_at>=? AND start_at<? AND (?='' OR json_extract(data,'$.url')=?) AND (?='' OR instr(lower(json_extract(data,'$.url')),lower(?))>0 OR instr(lower(json_extract(data,'$.title')),lower(?))>0)`;
+    const filter = `kind='visit' AND start_at>=? AND start_at<? AND (? IS NULL OR json_extract(data,'$.url')=?) AND (?='' OR instr(lower(json_extract(data,'$.url')),lower(?))>0 OR instr(lower(json_extract(data,'$.title')),lower(?))>0)`;
     const args = [from, to, url, url, query, query, query];
     const count = this.prepare(
       `SELECT COUNT(*) AS count FROM events WHERE ${filter}`,

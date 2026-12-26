@@ -350,6 +350,11 @@ function updateCaptureNote() {
 async function status() {
   if (!extension) return;
   const data = await command("status");
+  // First setup has no private results yet. Keep the local tab selection.
+  if (config && token && (data.config.token !== token || data.config.server !== config.server)) {
+    reloadConnection();
+    return false;
+  }
   config = data.config;
   token = config!.token;
   for (const [id, value] of [
@@ -372,6 +377,7 @@ async function status() {
     : data.syncStatus?.at
       ? `最近同步：${new Date(data.syncStatus.at).toLocaleString("zh-TW", minuteFormat)}`
       : "";
+  return true;
 }
 async function api(path: string, method = "GET", body?: unknown) {
   const response = await fetch(`${extension ? config!.server : ""}${path}`, {
@@ -417,6 +423,30 @@ installUX($("app"));
 const personal = personalInsights(api);
 const digest = aiDigest(api);
 const dwell = dwellPanel(api);
+// Start a new document for a new credential. No pending callbacks, dialogs or
+// cached results from the old connection should be usable with the new one.
+function reloadConnection() {
+  clearDirty($("settings"));
+  if (token || report) {
+    state.query = "";
+    state.offset = 0;
+    history.replaceState(null, "", navigationUrl(new URL(location.href), state));
+  }
+  location.reload();
+}
+async function loadIdentity(version: number) {
+  if (extension || knownAccount) return;
+  const response = await fetch("/api/community/me", {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(20000),
+  }).catch(() => null);
+  if (!response?.ok) return;
+  const account = await response.json().catch(() => null);
+  if (!account || version !== generation || !token) return;
+  knownAccount = account.id;
+  $("account-name").textContent = account.name ?? "";
+  $("digest-settings").hidden = knownAccount !== "owner";
+}
 async function refresh() {
   if (!token) return;
   const version = ++generation;
@@ -424,6 +454,9 @@ async function refresh() {
   clearTimeout(searchTimer);
   searchGeneration++;
   message("正在讀取你的瀏覽紀錄…");
+  // The owner can still turn off the digest if statistics are slow or fail.
+  void loadIdentity(version);
+  const weekly = digest.load();
   let data: Report;
   try {
     data = await api(`/api/report?from=${from}&to=${to}`);
@@ -436,21 +469,6 @@ async function refresh() {
     return;
   }
   if (version !== generation) return;
-  if (!extension && !knownAccount) {
-    const response = await fetch("/api/community/me", {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(20000),
-    }).catch(() => null);
-    if (response?.ok) {
-      const account = await response.json();
-      if (version !== generation) return;
-      knownAccount = account.id;
-      // Same header as the other pages: the signed-in name next to 登出.
-      const name = document.getElementById("account-name");
-      if (name) name.textContent = account.name ?? "";
-    }
-  }
-  if (version !== generation) return;
   report = data;
   authenticated = true;
   render();
@@ -460,7 +478,7 @@ async function refresh() {
     loadSection("recent-list", () => loadRecent(from, to)),
     loadSection("sources-list", loadSources),
     personal.load(from, to),
-    digest.load(),
+    weekly,
     dwell.load(from, to),
   ]);
   updateViewLinks();
@@ -607,7 +625,7 @@ function pageList() {
   const pattern = queryPattern();
   return `<div class="list page-list">${visits
     .map((v) => {
-      const row = visitMarkup(v, "visit recent-visit", { source: sourceText(v), devices: true }, pattern);
+      const row = visitMarkup(v, "visit recent-visit", { source: "", devices: true }, pattern);
       const times = v.times ?? 1;
       const count =
         // The server looks a page up by its address and refuses very long ones.
@@ -645,7 +663,7 @@ async function toggleTimes(button: HTMLButtonElement, all = false) {
     panel.innerHTML = `<ul>${rows
       .map((v) => {
         const at = new Date(v.visitedAt);
-        return `<li><time datetime="${at.toISOString()}">${dayLabel(at)} ${clock.format(at)}</time> <small>${escape(sourceText(v, false))}</small></li>`;
+        return `<li><time datetime="${at.toISOString()}">${dayLabel(at)} ${clock.format(at)}</time> <small>${escape(sourceText(v))}</small></li>`;
       })
       .join("")}</ul>${data.total > rows.length ? (all ? `<p>只列出最近 ${rows.length} 次，共 ${data.total.toLocaleString()} 次。</p>` : `<button type="button" data-all-times>${data.total > MOST_TIMES ? `列出最近 ${MOST_TIMES} 次` : `列出全部 ${data.total.toLocaleString()} 次`}</button>${data.total > MOST_TIMES ? `<p>共 ${data.total.toLocaleString()} 次，最多列出最近 ${MOST_TIMES} 次。</p>` : ""}`) : ""}`;
     if (all) {
@@ -898,18 +916,11 @@ $("connect-form").addEventListener("submit", (event) => {
         profile: ($("profile-name") as HTMLInputElement).value,
         device: ($("device-name") as HTMLInputElement).value,
       });
-      if (entered !== token || server !== config?.server) digest.reset();
       clearDirty($("settings"));
-      await status();
+      if (!(await status())) return;
     } else {
-      if (token !== entered) {
-        knownAccount = "";
-        $("digest-settings").hidden = true;
-        digest.reset();
-        $("account-name").textContent = "";
-      }
-      token = entered;
-      sessionStorage.setItem("myzilla-token", token);
+      sessionStorage.setItem("myzilla-token", entered);
+      if (entered !== token) return reloadConnection();
     }
     await refresh();
     switchingKey = false;
@@ -939,11 +950,9 @@ $("account-login")?.addEventListener("submit", (event) => {
       form.querySelector("button")!.before(error);
       return;
     }
-    token = result.token;
-    sessionStorage.setItem("myzilla-token", token);
+    sessionStorage.setItem("myzilla-token", result.token);
     form.reset();
-    await refresh();
-    $("page-title").focus();
+    reloadConnection();
   });
 });
 // Asked even when signed in: signing out or an expired key returns to this form.
@@ -973,7 +982,7 @@ for (const type of ["toggle", "sync", "import"])
     void run(async () => {
       message(type === "import" ? "正在匯入全部歷史，請稍候…" : "正在處理…");
       await command(type);
-      await status();
+      if (!(await status())) return;
       if (token) await refresh();
       else message("");
     });

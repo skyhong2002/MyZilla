@@ -204,6 +204,18 @@ try {
   assert.equal(await owner.evaluate(() => document.querySelector("main").inert), true);
   await owner.setViewportSize({ width: 1280, height: 1000 });
   await owner.waitForFunction(() => !document.querySelector("main").inert);
+  // A failed first search as another account must not leave the owner's rows actionable.
+  await owner.locator("#history-list .visit").first().waitFor({ state: "attached" });
+  const other = await guest.evaluate(() => sessionStorage.getItem("myzilla-token"));
+  await owner.route("**/api/visits?**", (route) => route.fulfill({ status: 500, json: {} }));
+  await owner.locator("#switch-key").click();
+  await owner.locator("#token").fill(other);
+  await owner.locator("#connect-form button").click();
+  await owner.locator("#account-name").filter({ hasText: "Friend fixture" }).waitFor();
+  assert.equal(await owner.locator("#digest-settings").isVisible(), false);
+  await owner.locator('.app-nav [data-view="history"]').click();
+  await owner.locator("[data-history-retry]").waitFor();
+  assert.equal(await owner.locator("#history-list .visit").count(), 0);
   assert.deepEqual(errors, []);
   console.log(
     "PASS: owner claim, invitation registration, account login, mutual friendship/consent, match, category edit, public share/revoke, mobile layout and own-history dashboard",

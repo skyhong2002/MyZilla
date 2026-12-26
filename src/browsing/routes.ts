@@ -50,7 +50,7 @@ export function registerBrowsing(
     const offset = Number(c.req.query("offset") ?? 0);
     const limit = Number(c.req.query("limit") ?? 200);
     const query = c.req.query("q") ?? "";
-    const url = c.req.query("url") ?? "";
+    const url = c.req.query("url");
     if (
       ![from, to, offset, limit].every(Number.isSafeInteger) ||
       to <= from ||
@@ -58,7 +58,7 @@ export function registerBrowsing(
       limit < 1 ||
       limit > 500 ||
       query.length > 2000 ||
-      url.length > 8000
+      (url !== undefined && url.length > 8000)
     )
       return c.json({ error: "Invalid query" }, 400);
     if (c.req.query("group") === "page")

@@ -227,6 +227,7 @@ test("history can list each page once, with its visits on request", async () => 
         visit(3, "https://a.test/", "口琴 新標題"),
         visit(4, "https://a.test/more", "口琴 另一頁"),
         visit(5, "https://c.test/", "無關"),
+        visit(6, "", "空白網址"),
       ],
     }),
   });
@@ -249,6 +250,8 @@ test("history can list each page once, with its visits on request", async () => 
   assert.equal(second.visits[0].url, "https://a.test/");
   // An exact address, not every address that contains it.
   assert.equal((await get("url=https://a.test/")).total, 2);
+  assert.equal((await get("url=")).total, 1);
+  assert.equal((await get("")).total, 6);
   assert.equal((await get("q=口琴")).total, 4);
   db.close();
 });

@@ -27,12 +27,14 @@ export function dwellPanel(api: Api) {
     offset = 0,
     query = "",
     generation = 0;
-  async function load(start: number, end: number) {
+  async function load(start: number, end: number): Promise<void> {
     if (from !== start || to !== end) offset = 0;
     from = start;
     to = end;
     const v = ++generation;
     const focused = document.activeElement;
+    root.querySelectorAll<HTMLButtonElement>("[data-dwell-prev], [data-dwell-next]")
+      .forEach((button) => { button.disabled = true; });
     const estimated = document.getElementById("estimated-stat")!;
     root.querySelector("[data-dwell-status]")?.remove();
     const status = document.createElement("p");
@@ -54,6 +56,10 @@ export function dwellPanel(api: Api) {
           }),
       );
       if (v !== generation) return;
+      if (offset && offset >= d.matchedPages) {
+        offset = Math.max(0, Math.floor((d.matchedPages - 1) / 50) * 50);
+        return load(from, to);
+      }
       estimated.textContent = d.intervals
         ? duration(d.totalMilliseconds)
         : "無可估算區間";
