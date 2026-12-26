@@ -16,6 +16,7 @@ export function createBaseApp(token: string, registry: Registry) {
     );
     await next();
   });
+  app.get("/healthz", (c) => c.json({ ok: true }));
   app.get("/health", (c) => c.json({ ok: true, version: "0.1.0" }));
   app.use("/api/*", async (c, next) => {
     const account = registry.authenticate(c.req.header("Authorization"));

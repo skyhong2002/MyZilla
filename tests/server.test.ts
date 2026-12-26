@@ -25,9 +25,22 @@ function setup() {
   return { db, app: createApp(db, token) };
 }
 
+test("anonymous liveness returns only ok and keeps the existing probe", async (t) => {
+  const { db, app } = setup();
+  t.after(() => db.close());
+  const probe = await app.request("/healthz");
+  assert.equal(probe.status, 200);
+  assert.equal(probe.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await probe.json(), { ok: true });
+  const legacy = await app.request("/health");
+  assert.equal(legacy.status, 200);
+  assert.equal((await legacy.json()).ok, true);
+});
+
 test("every private endpoint rejects anonymous and incorrect credentials", async () => {
   const { db, app } = setup();
   for (const route of [
+    "/api/health",
     "/api/sources",
     "/api/report?from=0&to=1000",
     "/api/visits?from=0&to=1000",
