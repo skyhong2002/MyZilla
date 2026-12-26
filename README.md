@@ -42,9 +42,9 @@ npm start
 
 資料庫預設 `data/myzilla.sqlite`，金鑰透過 `Authorization: Bearer …` 驗證。公開網站提供登入介面、擴充功能下載、健康檢查與使用者主動建立的限時摘要分享；`/api/*` 一律驗證身分。搜尋引擎只會看到首頁產品介紹與使用說明：`/sitemap.xml` 僅列這兩頁並各自 canonical，`/robots.txt` 排除 `/api/` 與 `/auth/`，瀏覽回顧與帳號頁標記 noindex；私人內容的可見性規則不因 SEO 改變。開發介面可另跑 `npm run dev`。
 
-匿名探測請用 `GET /healthz`，服務可回應時回傳 HTTP 200 和 `{"ok":true}`。既有 `/health` 另含版本資訊，常態監測仍使用這個路徑。`/api/health` 與其他 API 一樣會拒絕匿名請求。這些探測無法確認資料匯入進度。
+匿名探測請用 `GET /healthz`，服務可回應時回傳 HTTP 200 和 `{"ok":true}`。既有 `/health` 另含版本資訊，常態監測仍使用這個路徑。`/api/health` 沒有對應的路由，匿名請求會被 `/api/*` 的身分驗證攔下。這些探測無法確認資料匯入進度。
 
-主服務以 Docker 執行。使用者層級的 systemd 分別以 `myzilla-digest.timer` 和 `myzilla-health-monitor.timer` 排程 AI 週回顧與健康監測。正式 `.env` 與 `data/client-token` 權限為 0600，均不納入 Git。請透過自己的 SSH 連線取用金鑰，然後貼入網站或擴充功能。服務只綁定 loopback，外部走既有 tunnel。
+主服務以 Docker 執行。使用者層級的 systemd 分別以 `myzilla-digest.timer` 和 `myzilla-health-monitor.timer` 排程 AI 週回顧與健康監測。正式 `.env` 與 `data/client-token` 權限為 0600，均不納入 Git。請透過自己的 SSH 連線取用金鑰，然後貼入網站或擴充功能。主機只在 loopback 發布容器連接埠，外部走既有 tunnel。
 
 ## 全量匯入：Brave、Arc、Chrome、Dia、Zen 的所有設定檔
 
