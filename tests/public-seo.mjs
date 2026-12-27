@@ -167,6 +167,35 @@ try {
     assert.ok(!(await get(path)).body.includes(marker), path);
 
   browser = await chromium.launch({ headless: true });
+  // Rotating the phone should keep a shared topic below the sticky header.
+  const helpPage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const rotateTo = async (width, height, hash) => {
+    await helpPage.setViewportSize({ width, height });
+    // Let the resize event fire before the next rotation can be coalesced with it.
+    await helpPage.evaluate(() => new Promise(requestAnimationFrame));
+    await helpPage.waitForFunction(({ width, hash }) => {
+      const top = document.querySelector(hash + " h2").getBoundingClientRect().top;
+      const bar = document.querySelector(".app-topbar").getBoundingClientRect().bottom;
+      return innerWidth === width && top >= bar && top < innerHeight &&
+        document.querySelector("#help-topics [aria-current]")?.hash === hash;
+    }, { width, hash });
+  };
+  await helpPage.goto(base + "/help.html?from=guide#sharing");
+  await rotateTo(844, 390, "#sharing");
+  assert.equal(helpPage.url(), base + "/help.html?from=guide#sharing");
+  // Once the reader scrolls away, resizing must not pull them back to the hash.
+  await helpPage.evaluate(() => scrollTo(0, 0));
+  await helpPage.waitForSelector('#help-topics a[href="#login"][aria-current]', { state: "attached" });
+  await helpPage.setViewportSize({ width: 390, height: 844 });
+  await helpPage.evaluate(() => new Promise(requestAnimationFrame));
+  assert.equal(await helpPage.evaluate(() => scrollY), 0);
+  // In portrait, the page ends before the penultimate topic reaches the header.
+  await helpPage.setViewportSize({ width: 1180, height: 820 });
+  await helpPage.goto(base + "/help.html#curation");
+  await rotateTo(820, 1180, "#curation");
+  await rotateTo(1180, 820, "#curation");
+  await helpPage.close();
+
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }),
     errors = [];
   page.on("pageerror", (e) => errors.push(e.message));

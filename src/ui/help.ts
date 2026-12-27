@@ -124,16 +124,33 @@ const tocLinks = [...root.querySelectorAll<HTMLAnchorElement>(".help-layout nav 
 const toggle = document.getElementById("topics-toggle")!;
 const topbar = root.querySelector<HTMLElement>(".app-topbar")!;
 const topEdge = () => topbar.getBoundingClientRect().height;
+function alignTopic(section: HTMLElement) {
+  scrollTo({ top: scrollY + section.getBoundingClientRect().top - topEdge(), behavior: "instant" });
+}
+let layoutWidth = innerWidth;
+let pinned: HTMLElement | undefined;
 function highlightTopic() {
+  // After rotation, keep a shared heading in place only if the reader was still there.
+  if (layoutWidth !== innerWidth) {
+    layoutWidth = innerWidth;
+    if (pinned && !pinned.hidden && location.hash === "#" + pinned.id) alignTopic(pinned);
+  }
   const visible = [
     ...root.querySelectorAll<HTMLElement>(".help-sections > section:not([hidden])"),
   ];
-  const edge = topEdge() + 1;
+  const edge = topEdge();
   const atEnd = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
   let current = visible[0];
+  pinned = undefined;
   for (const section of visible) {
-    if (!atEnd && section.getBoundingClientRect().top > edge) break;
+    const offset = section.getBoundingClientRect().top - edge;
+    if (!atEnd && offset > 1) break;
     current = section;
+    // Near the end, the linked topic may not have room to reach the top bar.
+    if (offset >= -1 && location.hash === "#" + section.id) {
+      pinned = section;
+      break;
+    }
   }
   for (const link of tocLinks) {
     if (!current || link.hash !== "#" + current.id) {
@@ -216,7 +233,7 @@ function jump(hash: string) {
     filter();
   }
   toggle.setAttribute("aria-expanded", "false");
-  scrollTo({ top: scrollY + section.getBoundingClientRect().top - topEdge(), behavior: "instant" });
+  alignTopic(section);
   focusHeading(section);
   highlightTopic();
 }
