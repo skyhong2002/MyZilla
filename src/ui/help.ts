@@ -35,12 +35,13 @@ ${siteHeader({ page: "help", active: "help", signedOut: !sessionStorage.getItem(
         <p>登入只保留在目前分頁。登入過期時，編輯中的表單會保留。在彈出視窗用原帳號密碼或原始金鑰重新登入，再送出操作。</p>
       </section>
       <section id="import"><h2>匯入舊歷史，持續記錄新活動</h2>
+        <p><strong>Firefox／Zen 目前只能暫時安裝。</strong>關閉前請確認待同步筆數為 0，重啟瀏覽器後需重新載入擴充功能。Chromium 版載入後會保留。</p>
         <ol>
-          <li>到<a href="/dashboard.html#settings">匯入與設定</a>下載擴充功能。Chrome、Brave、Arc、Dia 選 Chromium 版，Zen 選 Firefox 版。</li>
+          <li>依<a href="/downloads/install.md">安裝步驟</a>下載擴充功能。Chrome、Brave、Arc、Dia 選 <a href="/downloads/myzilla-chromium.zip">Chromium 版</a>，Firefox、Zen 選 <a href="/downloads/myzilla-firefox.zip">Firefox 版</a>。</li>
           <li>在每個瀏覽器設定檔分別安裝。到<a href="/community.html#account">帳號</a>取得同步金鑰。在擴充功能填入伺服器網址、瀏覽器、設定檔、裝置與金鑰，按「儲存並連線」。更換金鑰後，每個設定檔都要更新。</li>
           <li>按「開始記錄」累積新活動。既有歷史沒有前景時間，從開始記錄後才會累積。也可以先記錄，連線後再同步。</li>
           <li>要找回舊紀錄，可按「匯入本設定檔全部歷史」。擴充功能只能讀取自己的設定檔。要匯入多個瀏覽器的全部設定檔，請改用<a href="/downloads/import_history.py">歷史匯入工具</a>，依<a href="/downloads/import-contract.md">匯入步驟</a>操作。工具沒有日期或筆數上限，支援重送與續傳。</li>
-          <li>到設定頁的來源清單核對瀏覽器、設定檔與筆數。已用原生工具匯入的設定檔，請勿再用擴充功能匯入。</li>
+          <li>到<a href="/dashboard.html#settings">匯入與設定</a>的來源清單核對瀏覽器、設定檔與筆數。已用原生工具匯入的設定檔，請勿再用擴充功能匯入。</li>
         </ol>
       </section>
       <section id="history"><h2>找回看過的文章</h2>

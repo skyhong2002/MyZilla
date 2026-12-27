@@ -4,7 +4,7 @@
 
 ## Brave、Chrome、Arc、Dia
 
-1. 下載並解壓縮 [Chromium 版本](https://myzilla.observe.tw/downloads/myzilla-chromium.zip)。
+1. 從你使用的 MyZilla 網站「使用說明」的「匯入與同步」下載 Chromium 版並解壓縮。
 2. 開啟目前瀏覽器的擴充功能管理頁，啟用「開發人員模式」。
 3. 選「載入未封裝項目」，指定解壓後含 `manifest.json` 的目錄。
 4. 將 MyZilla 固定到工具列並開啟。
@@ -13,7 +13,7 @@
 
 ## Zen、Firefox
 
-1. 下載並解壓縮 [Firefox 版本](https://myzilla.observe.tw/downloads/myzilla-firefox.zip)。
+1. 從你使用的 MyZilla 網站「使用說明」的「匯入與同步」下載 Firefox 版並解壓縮。
 2. 開啟 `about:debugging#/runtime/this-firefox`。
 3. 選「暫時載入附加元件」，選取解壓目錄中的 `manifest.json`。
 4. 從工具列開啟 MyZilla。
@@ -22,7 +22,9 @@
 
 ## 連線與開始記錄
 
-1. 伺服器填 `https://myzilla.observe.tw`。
+1. 「伺服器網址」請填你使用的 MyZilla 站台的 HTTPS 網址，保留非預設連接埠，移除路徑、查詢參數和片段。例如，若你登入的是 `https://example.org:8443/community.html`，請填 `https://example.org:8443`。
+   - 只有本機的 `localhost`、`127.0.0.1` 或 `[::1]` 可以使用 HTTP。區域網路上的其他主機仍需 HTTPS。
+   - 儲存前務必核對預填網址是否正確，儲存後同一個瀏覽器設定檔無法切換伺服器。
 2. 填入目前的瀏覽器、設定檔與裝置名稱，方便辨識來源。
 3. 貼上存取金鑰，按「儲存並連線」，接受該伺服器的連線授權。
 4. 按「開始記錄」。預設暫停，無痕視窗不記錄。
@@ -31,4 +33,4 @@
 
 新紀錄先保存於本機，斷線後會等恢復連線再補送。介面顯示待同步筆數，也可按「立即同步」。前景時間從開始記錄後才會累積，歷史推估則在回顧頁依相鄰造訪間隔另行計算，不等同實際閱讀時長。
 
-如果本機 DNS 尚未更新而無法開啟網域，先確認本機解析狀態；伺服器目前透過 Cloudflare Tunnel 提供 HTTPS。
+如果本機 DNS 尚未更新而無法開啟網域，先確認本機解析狀態。

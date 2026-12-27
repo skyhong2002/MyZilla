@@ -37,6 +37,20 @@ try {
   const page = await context.newPage(),
     errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(base + "/");
+  assert.match(await page.locator(".welcome-invite").innerText(), /請向站主索取.*看不到邀請人的歷史/);
+  assert.match(await page.locator("figcaption").innerText(), /虛構.*口琴.*建立私人選集並加入/);
+  assert.match(await page.locator("#product-intro").innerText(), /週回顧預設開啟.*外部 AI.*匯入與設定/);
+  await page.locator('a[href="/help.html#insights"]').press("Enter");
+  await page.locator("#insights").getByText(/送至外部 AI/).waitFor();
+  await page.goBack();
+  await page.locator('a[href="/help.html#import"]').press("Enter");
+  const guide = page.locator("#import");
+  assert.match(await guide.innerText(), /Firefox／Zen.*待同步筆數.*重啟.*重新載入/);
+  for (const file of ["install.md", "myzilla-chromium.zip", "myzilla-firefox.zip"]) {
+    const href = await guide.locator(`a[href="/downloads/${file}"]`).getAttribute("href");
+    assert.equal((await fetch(base + href)).status, 200);
+  }
   await page.goto(base + "/#bookmark");
   await page.getByText("使用既有存取金鑰", { exact: true }).click();
   await page.locator('[name="token"]').fill(token);
