@@ -170,6 +170,15 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }),
     errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  // Re-selecting a help topic should not require a second Back.
+  await page.goto(base + "/help.html#time");
+  const sharing = page.locator('#help-topics a[href="#sharing"]');
+  await sharing.click();
+  await sharing.press("Enter");
+  assert.equal(new URL(page.url()).hash, "#sharing");
+  await page.goBack();
+  assert.equal(new URL(page.url()).hash, "#time");
+
   const missing = await page.goto(base + "/missing?key=" + marker);
   assert.equal(missing.status(), 404);
   assert.ok(!(await page.content()).includes(marker));

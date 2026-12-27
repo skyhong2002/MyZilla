@@ -223,7 +223,7 @@ function jump(hash: string) {
 for (const link of tocLinks) {
   link.addEventListener("click", (event) => {
     event.preventDefault();
-    history.pushState(null, "", link.hash);
+    if (location.hash !== link.hash) history.pushState(null, "", link.hash);
     jump(link.hash);
   });
 }
