@@ -102,6 +102,25 @@ try {
     assert.equal(canonical(page.body), undefined);
   }
 
+  for (const path of ["/help", "/community", "/dashboard"]) {
+    const alias = await get(path);
+    assert.equal(alias.status, 308);
+    assert.equal(alias.headers.get("location"), path + ".html");
+  }
+  const register = await get("/community?view=register");
+  assert.equal(register.headers.get("location"), "/community.html?view=register");
+  const icon = await fetch(base + "/favicon.ico", { redirect: "manual" });
+  assert.equal(icon.status, 200);
+  assert.match(icon.headers.get("content-type"), /^image\//);
+  assert.deepEqual([...new Uint8Array(await icon.arrayBuffer()).slice(0, 4)], [0, 0, 1, 0]);
+  assert.equal((await get("/missing.js")).body, "404 Not Found");
+
+  const missingApi = await fetch(base + "/api/missing", {
+    headers: { Authorization: `Bearer ${token}`, Accept: "text/html" },
+  });
+  assert.equal(missingApi.status, 404);
+  assert.equal(await missingApi.text(), "404 Not Found");
+
   const robots = await get("/robots.txt");
   assert.equal(robots.status, 200);
   assert.match(robots.headers.get("content-type"), /text\/plain/);
@@ -151,7 +170,15 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }),
     errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(base + "/");
+  const missing = await page.goto(base + "/missing?key=" + marker);
+  assert.equal(missing.status(), 404);
+  assert.ok(!(await page.content()).includes(marker));
+  assert.match(await page.locator('meta[name="robots"]').getAttribute("content"), /noindex/);
+  assert.deepEqual(
+    await page.locator("main nav a").evaluateAll((links) => links.map((a) => a.pathname)),
+    ["/", "/help.html"],
+  );
+  await page.getByRole("link", { name: "回到首頁" }).press("Enter");
   await page.getByRole("heading", { name: "瀏覽過的、收藏的，都在自己手上。" }).waitFor();
   await page.getByRole("heading", { name: "認識 MyZilla" }).waitFor();
   assert.equal(await page.locator("#product-intro").count(), 1);
