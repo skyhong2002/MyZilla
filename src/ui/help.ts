@@ -166,7 +166,9 @@ function filter() {
     for (const mark of section.querySelectorAll("mark"))
       mark.replaceWith(mark.textContent ?? "");
     section.normalize();
-    section.hidden = !!pattern && section.textContent!.search(pattern) < 0;
+    section.hidden = !!pattern &&
+      tocLinks[index].textContent!.search(pattern) < 0 &&
+      section.textContent!.search(pattern) < 0;
     tocLinks[index].hidden = section.hidden;
     if (!pattern || section.hidden) continue;
     const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);

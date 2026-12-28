@@ -314,6 +314,17 @@ try {
   await page.locator(".ux-confirm [data-confirm]").click();
   // Help is searchable and all page headers expose the same primary destinations.
   await page.getByRole("link", { name: "使用說明", exact: true }).click();
+  // Some names in the topic menu do not occur in the section itself.
+  for (const [label, id] of [
+    ["匯入與同步", "import"],
+    ["找回頁面", "history"],
+    ["朋友與分享", "sharing"],
+  ]) {
+    await page.locator("#help-search").fill(label);
+    await expect(page.locator("#help-status")).toContainText("找到 1");
+    await expect(page.locator(`#help-topics a[href="#${id}"]`)).toBeVisible();
+    await expect(page.locator(`#${id}`)).toBeVisible();
+  }
   await page.locator("#help-search").fill("相鄰造訪間隔");
   await expect(page.locator("#help-status")).toContainText("找到 1");
   await expect(page.locator("#time")).toBeVisible();
